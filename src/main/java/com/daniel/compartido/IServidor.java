@@ -1,4 +1,44 @@
 package com.daniel.compartido;
 
-public interface IServidor {
+import java.rmi.Remote;
+import java.rmi.RemoteException;
+import java.util.List;
+
+// interfaz remota del servidor, solo gestiona cuentas, sesiones y amistades
+// los mensajes de chat nunca pasan por aqui, van de peer a peer con IPeer
+public interface IServidor extends Remote {
+
+    // nombre con el que se publica el servidor en el registro rmi
+    String NOMBRE_SERVICIO = "ServidorChat";
+
+    // puerto por defecto del registro rmi
+    int PUERTO_REGISTRO = 1099;
+
+    // da de alta un usuario nuevo, falla si el nombre ya existe o no es valido
+    void registrar(String usuario, char[] clave) throws RemoteException, ExcepcionChat;
+
+    // inicia sesion y devuelve el token que hay que pasar en el resto de operaciones
+    // cliente es el callback privado (solo lo conoce el servidor) y peer lo que se reparte a los amigos
+    String login(String usuario, char[] clave, ICliente cliente, IPeer peer) throws RemoteException, ExcepcionChat;
+
+    // cierra la sesion y avisa a los amigos conectados
+    void logout(String token) throws RemoteException, ExcepcionChat;
+
+    // cambia la clave del usuario de la sesion, pide la actual para confirmar
+    void cambiarClave(String token, char[] claveActual, char[] claveNueva) throws RemoteException, ExcepcionChat;
+
+    // envia una solicitud de amistad, aunque el destino no este conectado se guarda en la bd
+    void solicitarAmistad(String token, String destino) throws RemoteException, ExcepcionChat;
+
+    // acepta o rechaza una solicitud pendiente del usuario de la sesion
+    void responderSolicitud(String token, String origen, boolean aceptar) throws RemoteException, ExcepcionChat;
+
+    // nombres de los usuarios que le han mandado solicitud al usuario de la sesion
+    List<String> getSolicitudesPendientes(String token) throws RemoteException, ExcepcionChat;
+
+    // todos los amigos del usuario, conectados o no
+    List<String> getAmigos(String token) throws RemoteException, ExcepcionChat;
+
+    // elimina la amistad en los dos sentidos porque la amistad es biyectiva
+    void eliminarAmigo(String token, String amigo) throws RemoteException, ExcepcionChat;
 }
