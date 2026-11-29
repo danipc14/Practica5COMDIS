@@ -34,7 +34,18 @@ public class Servidor {
                 // si el registro ya estaba creado no hacemos nada
             }
             // crear el objeto remoto
-            ServidorImpl objetoRemoto = new ServidorImpl(bd);
+            // ESCENARIO (a): -Dchat.modoSinAmistad=true  o env CHAT_MODO_SIN_AMISTAD=true  o arg --sin-amistad
+            boolean sinAmistad = Boolean.parseBoolean(System.getProperty("chat.modoSinAmistad",
+                    System.getenv().getOrDefault("CHAT_MODO_SIN_AMISTAD", "false")));
+            for (String a : args) {
+                if (a.equalsIgnoreCase("--sin-amistad")) {
+                    sinAmistad = true;
+                }
+            }
+            ServidorImpl objetoRemoto = new ServidorImpl(bd, sinAmistad);
+            if (sinAmistad) {
+                System.out.println("Modo escenario (a): sin clave + sin amistad + notificar a TODOS los conectados");
+            }
             // construir url y registrar el objeto en el registro rmi
             String url = "rmi://localhost:" + IServidor.PUERTO_REGISTRO + "/" + IServidor.NOMBRE_SERVICIO;
             Naming.rebind(url, objetoRemoto);

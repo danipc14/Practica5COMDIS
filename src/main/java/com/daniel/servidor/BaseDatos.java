@@ -252,4 +252,103 @@ public class BaseDatos {
     private static String mayor(String a, String b) {
         return a.compareTo(b) < 0 ? b : a;
     }
+
+    // ---------------- grupos de amistad con nombre (privados) ----------------
+
+    // crea un grupo; devuelve id o -1 si ya existe (propietario,nombre)
+    public synchronized long crearGrupo(String propietario, String nombre) throws SQLException {
+        String sql = "INSERT OR IGNORE INTO grupos (propietario, nombre, creado) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = conexion.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, propietario);
+            ps.setString(2, nombre);
+            ps.setLong(3, System.currentTimeMillis());
+            if (ps.executeUpdate() != 1) {
+                return -1; // ya existe
+            }
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                return rs.next() ? rs.getLong(1) : -1;
+            }
+        }
+    }
+
+    // borra el grupo (miembros en cascada); solo si es del propietario
+    public synchronized boolean eliminarGrupo(String propietario, long grupo) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement(
+                "DELETE FROM grupos WHERE id = ? AND propietario = ?")) {
+            ps.setLong(1, grupo);
+            ps.setString(2, propietario);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // true si el grupo existe y pertenece al propietario
+    public synchronized boolean esPropietarioGrupo(String propietario, long grupo) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement(
+                "SELECT 1 FROM grupos WHERE id = ? AND propietario = ?")) {
+            ps.setLong(1, grupo);
+            ps.setString(2, propietario);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    // grupos propios con miembros, ordenados por nombre
+    public synchronized List<com.daniel.compartido.Grupo> getGrupos(String propietario) throws SQLException {
+        List<com.daniel.compartido.Grupo> out = new ArrayList<>();
+        try (PreparedStatement ps = conexion.prepareStatement(
+                "SELECT id, nombre, creado FROM grupos WHERE propietario = ? ORDER BY nombre")) {
+            ps.setString(1, propietario);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long id = rs.getLong(1);
+                    out.add(new com.daniel.compartido.Grupo(id, propietario, rs.getString(2), rs.getLong(3),
+                            getMiembrosGrupo(id)));
+                }
+            }
+        }
+        return out;
+    }
+
+    // nombre del grupo por id (o null)
+    public synchronized String getNombreGrupo(long grupo) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement("SELECT nombre FROM grupos WHERE id = ?")) {
+            ps.setLong(1, grupo);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    // miembros de un grupo, ordenados
+    public synchronized List<String> getMiembrosGrupo(long grupo) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement(
+                "SELECT usuario FROM miembros_grupo WHERE grupo = ? ORDER BY 1")) {
+            ps.setLong(1, grupo);
+            return leerLista(ps);
+        }
+    }
+
+    // anade miembro; el usuario debe existir; devuelve false si ya estaba o grupo inexistente
+    public synchronized boolean anadirMiembroGrupo(long grupo, String usuario) throws SQLException {
+        if (!existeUsuario(usuario)) {
+            return false;
+        }
+        String sql = "INSERT OR IGNORE INTO miembros_grupo (grupo, usuario) VALUES (?, ?)";
+        try (PreparedStatement ps = conexion.prepareStatement(sql)) {
+            ps.setLong(1, grupo);
+            ps.setString(2, usuario);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // quita miembro; devuelve false si no estaba
+    public synchronized boolean quitarMiembroGrupo(long grupo, String usuario) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement(
+                "DELETE FROM miembros_grupo WHERE grupo = ? AND usuario = ?")) {
+            ps.setLong(1, grupo);
+            ps.setString(2, usuario);
+            return ps.executeUpdate() == 1;
+        }
+    }
 }

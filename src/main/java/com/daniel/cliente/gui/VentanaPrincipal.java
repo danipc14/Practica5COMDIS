@@ -45,6 +45,7 @@ public class VentanaPrincipal extends JFrame {
     private final PanelChat panelChat;
     private final JLabel estado;
     private PanelSolicitudes panelSolicitudes;
+    private PanelGrupos panelGrupos;
 
     public VentanaPrincipal(Cliente cliente) {
         super("Chat - " + (cliente.getUsuario() == null ? "" : cliente.getUsuario()));
@@ -122,11 +123,15 @@ public class VentanaPrincipal extends JFrame {
         JScrollPane scrollAmigos = new JScrollPane(listaAmigos);
         scrollAmigos.setPreferredSize(new Dimension(200, 0));
 
-        // solicitudes de amistad (Persona A), embebido abajo de la lista
+        // solicitudes de amistad (Persona A) + grupos de amistad con nombre, embebido abajo de la lista
         panelSolicitudes = new PanelSolicitudes(cliente);
+        panelGrupos = new PanelGrupos(cliente);
+        JPanel surAmigos = new JPanel(new java.awt.GridLayout(2, 1));
+        surAmigos.add(panelSolicitudes);
+        surAmigos.add(panelGrupos);
         JPanel panelAmigos = new JPanel(new BorderLayout());
         panelAmigos.add(scrollAmigos, BorderLayout.CENTER);
-        panelAmigos.add(panelSolicitudes, BorderLayout.SOUTH);
+        panelAmigos.add(surAmigos, BorderLayout.SOUTH);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panelAmigos, panelChat);
         split.setDividerLocation(220);

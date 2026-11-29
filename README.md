@@ -75,3 +75,9 @@ confidencialidad ni auth P2P fuerte.**
 Parejas. **A** servidor+BD+`servidor.policy`+`VentanaLogin/Registro/DialogoCambiarClave/PanelSolicitudes`;
 **B** cliente RMI+P2P+`VentanaPrincipal/PanelChat`+`cliente.policy`; **`compartido` JUNTOS**.
 `git` PR + revisión cruzada; `mvn clean verify`. Memoria + ética.
+
+
+## Grupos de amistad con nombre 
+
+`crearGrupo(token,nombre)`, `eliminarGrupo`, `getGrupos`, `getMiembrosGrupo`, `anadirMiembroGrupo`, `quitarMiembroGrupo`.
+Grupos **privados por usuario**; miembro = **usuario registrado**; **NO crea ni sustituye amistad** (`amistades` sigue separada); **no pasa por `IPeer`**; P2P y notificaciones siguen exigiendo amistad. Tablas `grupos` + `miembros_grupo`. GUI `PanelGrupos`.

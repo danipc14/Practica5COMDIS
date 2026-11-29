@@ -59,8 +59,16 @@ public class GestorSesiones {
 
         // manda un callback al cliente en su hilo, si falla damos el cliente por caido
         public void avisar(Aviso aviso) {
+            avisarYEsperar(aviso);
+        }
+
+        /**
+         * Como {@link #avisar} pero devuelve un {@link java.util.concurrent.Future} para poder
+         * <b>esperar a que el callback se haya entregado</b> (orden estricto). Mantiene FIFO por cliente.
+         */
+        public java.util.concurrent.Future<?> avisarYEsperar(Aviso aviso) {
             try {
-                hiloAvisos.execute(() -> {
+                return hiloAvisos.submit(() -> {
                     try {
                         aviso.ejecutar(cliente);
                     } catch (RemoteException e) {
@@ -73,6 +81,7 @@ public class GestorSesiones {
                 });
             } catch (java.util.concurrent.RejectedExecutionException ignored) {
                 // la sesion ya esta cerrada, no hay que avisar a nadie
+                return java.util.concurrent.CompletableFuture.completedFuture(null);
             }
         }
 

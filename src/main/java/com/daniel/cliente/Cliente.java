@@ -7,6 +7,7 @@ import com.daniel.compartido.ICliente;
 import com.daniel.compartido.IPeer;
 import com.daniel.compartido.IServidor;
 import com.daniel.compartido.Mensaje;
+import com.daniel.compartido.ResultadoLogin;
 
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -167,6 +168,53 @@ public class Cliente {
         }
     }
 
+    /** igual que login pero con snapshot (online + pendientes + soloAmigos). Limpia la clave. */
+    public ResultadoLogin loginDetallado(String usuario, char[] clave) throws RemoteException, ExcepcionChat {
+        String nombre = normalizar(usuario);
+        this.usuario = nombre;
+        this.gestor = new GestorConversacion(nombre);
+        try {
+            ResultadoLogin r = servidor.loginDetallado(nombre, clave, callback, peer);
+            this.token = r.token();
+            return r;
+        } catch (RemoteException | ExcepcionChat e) {
+            this.usuario = null;
+            this.gestor = null;
+            this.token = null;
+            throw e;
+        } finally {
+            borrar(clave);
+        }
+    }
+
+    /** ESCENARIO (a): dar de alta sin clave (servidor en modoSinAmistad). */
+    public void registrarSinClave(String usuario) throws RemoteException, ExcepcionChat {
+        servidor.registrarSinClave(usuario);
+    }
+
+    /** ESCENARIO (a): entrar sin clave (servidor en modoSinAmistad). */
+    public ResultadoLogin loginSinClave(String usuario) throws RemoteException, ExcepcionChat {
+        String nombre = normalizar(usuario);
+        this.usuario = nombre;
+        this.gestor = new GestorConversacion(nombre);
+        try {
+            ResultadoLogin r = servidor.loginSinClave(nombre, callback, peer);
+            this.token = r.token();
+            return r;
+        } catch (RemoteException | ExcepcionChat e) {
+            this.usuario = null;
+            this.gestor = null;
+            this.token = null;
+            throw e;
+        }
+    }
+
+    /** usuarios conectados en este instante visibles para mi. */
+    public List<String> getOnline() throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        return servidor.getOnline(token);
+    }
+
     /** cambia mi clave de acceso (pide la actual para confirmar). Limpia ambos arrays. */
     public void cambiarClave(char[] claveActual, char[] claveNueva) throws RemoteException, ExcepcionChat {
         exigirSesion();
@@ -298,5 +346,37 @@ public class Cliente {
         if (clave != null) {
             Arrays.fill(clave, '\0');
         }
+    }
+
+    // ---------------- grupos de amistad con nombre ----------------
+
+    public long crearGrupo(String nombre) throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        return servidor.crearGrupo(token, nombre);
+    }
+
+    public void eliminarGrupo(long grupo) throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        servidor.eliminarGrupo(token, grupo);
+    }
+
+    public List<com.daniel.compartido.Grupo> getGrupos() throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        return servidor.getGrupos(token);
+    }
+
+    public List<String> getMiembrosGrupo(long grupo) throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        return servidor.getMiembrosGrupo(token, grupo);
+    }
+
+    public void anadirMiembroGrupo(long grupo, String usuario) throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        servidor.anadirMiembroGrupo(token, grupo, usuario);
+    }
+
+    public void quitarMiembroGrupo(long grupo, String usuario) throws RemoteException, ExcepcionChat {
+        exigirSesion();
+        servidor.quitarMiembroGrupo(token, grupo, usuario);
     }
 }
