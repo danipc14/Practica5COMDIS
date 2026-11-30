@@ -41,18 +41,10 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     // y no se puede saber por el tiempo de respuesta si un usuario existe
     private final String salFalsa = Seguridad.generarSal();
 
-    // modo escenario (a): sin clave de acceso + no hay amistad + notificar a TODOS los conectados (no solo amigos)
-    private final boolean modoSinAmistad;
-
     // constructor obligatorio que llama a super() para exportar el objeto
     public ServidorImpl(BaseDatos bd) throws RemoteException {
-        this(bd, false);
-    }
-
-    public ServidorImpl(BaseDatos bd, boolean modoSinAmistad) throws RemoteException {
         super();
         this.bd = bd;
-        this.modoSinAmistad = modoSinAmistad;
         this.sesiones = new GestorSesiones(this::cerrarSesion);
 
         // hilo que hace ping a todos los clientes cada poco para detectar los que se han caido sin logout
@@ -90,98 +82,24 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     @Override
     public String login(String usuario, char[] clave, ICliente cliente, IPeer peer) throws ExcepcionChat {
         try {
-            return loginInterno(usuario, clave, cliente, peer, true).token();
-        } finally {
-            Seguridad.borrar(clave);
-        }
-    }
-
-    @Override
-    public com.daniel.compartido.ResultadoLogin loginDetallado(String usuario, char[] clave, ICliente cliente, IPeer peer)
-            throws ExcepcionChat {
-        try {
-            return loginInterno(usuario, clave, cliente, peer, true);
-        } finally {
-            Seguridad.borrar(clave);
-        }
-    }
-
-    @Override
-    public void registrarSinClave(String usuario) throws ExcepcionChat {
-        if (!modoSinAmistad) {
-            throw new ExcepcionChat("Este servidor exige clave; usa registrar(usuario, clave)");
-        }
-        try {
             String nombre = Seguridad.normalizarNombre(usuario);
-            if (nombre == null) {
-                throw new ExcepcionChat("Nombre no valido: de 3 a 20 caracteres, solo letras, numeros y _");
-            }
-            String sal = Seguridad.generarSal();
-            // no hay clave de acceso en escenario (a); guardamos un hash de algo aleatorio que nunca se usa
-            if (!bd.registrarUsuario(nombre, Seguridad.hash(Seguridad.generarToken().toCharArray(), sal), sal)) {
-                throw new ExcepcionChat("Ese nombre de usuario ya existe");
-            }
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public com.daniel.compartido.ResultadoLogin loginSinClave(String usuario, ICliente cliente, IPeer peer)
-            throws ExcepcionChat {
-        if (!modoSinAmistad) {
-            throw new ExcepcionChat("Este servidor exige clave; usa login(usuario, clave, ...)");
-        }
-        String nombre = Seguridad.normalizarNombre(usuario);
-        if (nombre == null || cliente == null || peer == null) {
-            throw new ExcepcionChat("Usuario no valido");
-        }
-        return loginInterno(nombre, null, cliente, peer, false);
-    }
-
-    @Override
-    public java.util.List<String> getOnline(String token) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        synchronized (estado) {
-            java.util.List<String> nombres = new java.util.ArrayList<>();
-            try {
-                for (Sesion s : sesionesANotificar(sesion)) {
-                    nombres.add(s.getUsuario());
-                }
-            } catch (SQLException e) {
-                throw errorInterno(e);
-            }
-            java.util.Collections.sort(nombres);
-            return nombres;
-        }
-    }
-
-    // logica comun de conexion; si verificarClave=false no se comprueba clave (escenario a)
-    private com.daniel.compartido.ResultadoLogin loginInterno(String usuario, char[] clave, ICliente cliente,
-                                                              IPeer peer, boolean verificarClave) throws ExcepcionChat {
-        try {
-            String nombre = Seguridad.normalizarNombre(usuario);
-            if (nombre == null || cliente == null || peer == null || (verificarClave && clave == null)) {
+            if (nombre == null || clave == null || cliente == null || peer == null) {
                 throw new ExcepcionChat("Usuario o contraseña incorrectos");
             }
             comprobarBloqueo(nombre);
 
-            if (verificarClave) {
-                // comprobamos la clave fuera del cerrojo porque el hash tarda y no queremos parar al resto
-                BaseDatos.Credenciales cred = bd.getCredenciales(nombre);
-                boolean correcta;
-                if (cred != null) {
-                    correcta = Seguridad.comprobarClave(clave, cred.hash(), cred.sal());
-                } else {
-                    Seguridad.hash(clave, salFalsa); // solo para gastar el mismo tiempo
-                    correcta = false;
-                }
-                if (!correcta) {
-                    anotarFallo(nombre);
-                    throw new ExcepcionChat("Usuario o contraseña incorrectos");
-                }
-            } else if (!bd.existeUsuario(nombre)) {
-                throw new ExcepcionChat("Usuario no valido");
+            // comprobamos la clave fuera del cerrojo porque el hash tarda y no queremos parar al resto
+            BaseDatos.Credenciales cred = bd.getCredenciales(nombre);
+            boolean correcta;
+            if (cred != null) {
+                correcta = Seguridad.comprobarClave(clave, cred.hash(), cred.sal());
+            } else {
+                Seguridad.hash(clave, salFalsa); // solo para gastar el mismo tiempo
+                correcta = false;
+            }
+            if (!correcta) {
+                anotarFallo(nombre);
+                throw new ExcepcionChat("Usuario o contraseña incorrectos");
             }
             limpiarFallos(nombre);
 
@@ -218,26 +136,20 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
 
                 // (2) POR OTRO LADO: informar al RECIEN CONECTADO de quien esta en linea...
                 java.util.List<java.util.concurrent.Future<?>> fs2 = new java.util.ArrayList<>();
-                java.util.List<String> online = new java.util.ArrayList<>();
                 for (Pareja p : pares) {
                     String nombreOtro = p.otra().getUsuario();
                     IPeer peerOtro = p.otra().getPeer();
-                    online.add(nombreOtro);
                     fs2.add(sesion.avisarYEsperar(c -> c.amigoConectado(nombreOtro, peerOtro, p.claveCanal())));
                 }
                 esperar(fs2);
 
-                java.util.List<String> pendientes = modoSinAmistad
-                        ? java.util.List.of()
-                        : bd.getSolicitudesPendientes(sesion.getUsuario());
-                java.util.Collections.sort(online);
-
                 System.out.println("Conectado " + nombre);
-                return new com.daniel.compartido.ResultadoLogin(
-                        sesion.getToken(), online, pendientes, !modoSinAmistad);
+                return sesion.getToken();
             }
         } catch (SQLException e) {
             throw errorInterno(e);
+        } finally {
+            Seguridad.borrar(clave);
         }
     }
 
@@ -409,21 +321,13 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
         }
     }
 
-    // quienes se deben avisar de los cambios de 'self': todos los demas conectados en modoSinAmistad, o solo amigos
+    // sesiones a las que hay que avisar de los cambios de 'self': solo sus amigos conectados
     private java.util.List<Sesion> sesionesANotificar(Sesion self) throws SQLException {
         java.util.List<Sesion> res = new java.util.ArrayList<>();
-        if (modoSinAmistad) {
-            for (Sesion s : sesiones.todas()) {
-                if (s != self) {
-                    res.add(s);
-                }
-            }
-        } else {
-            for (String amigo : bd.getAmigos(self.getUsuario())) {
-                Sesion o = sesiones.porUsuario(amigo);
-                if (o != null && o != self) {
-                    res.add(o);
-                }
+        for (String amigo : bd.getAmigos(self.getUsuario())) {
+            Sesion o = sesiones.porUsuario(amigo);
+            if (o != null && o != self) {
+                res.add(o);
             }
         }
         return res;

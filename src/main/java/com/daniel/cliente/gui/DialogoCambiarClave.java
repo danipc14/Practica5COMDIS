@@ -15,13 +15,8 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Arrays;
 
-/**
- * <b>Persona A.</b> Cambio de contraseña (escenario b + extra).
- *
- * <p>Pide la clave actual para confirmar + la nueva (+ confirmacion) y llama
- * {@code cliente.cambiarClave(actual, nueva)} (RMI FUERA del EDT). Ambos {@code char[]}
- * se limpian. Cubre "la clave de acceso podra ser modificada por el cliente".</p>
- */
+// dialogo para cambiar la clave (apartado b), se abre desde el menu cuenta de la ventana principal
+// pide la clave actual para que alguien que se encuentre la sesion abierta no pueda cambiarla
 public class DialogoCambiarClave extends JDialog {
 
     private final Cliente cliente;
@@ -78,11 +73,13 @@ public class DialogoCambiarClave extends JDialog {
             botonAceptar.setEnabled(false);
             estado.setText("Cambiando...");
 
-            final char[] actualC = Arrays.copyOf(actual, actual.length);
-            final char[] nuevaC = Arrays.copyOf(nueva, nueva.length);
+            // copias para el hilo, las originales se borran en el finally
+            final char[] actualCopia = Arrays.copyOf(actual, actual.length);
+            final char[] nuevaCopia = Arrays.copyOf(nueva, nueva.length);
+            // llamada rmi fuera del hilo de swing
             Thread hilo = new Thread(() -> {
                 try {
-                    cliente.cambiarClave(actualC, nuevaC); // limpia ambos en finally
+                    cliente.cambiarClave(actualCopia, nuevaCopia); // borra las dos copias al terminar
                     SwingUtilities.invokeLater(() -> {
                         JOptionPane.showMessageDialog(this, "Clave cambiada.",
                                 "Cambiar clave", JOptionPane.INFORMATION_MESSAGE);
@@ -92,7 +89,8 @@ public class DialogoCambiarClave extends JDialog {
                     SwingUtilities.invokeLater(() -> {
                         estado.setText("No se pudo cambiar la clave.");
                         botonAceptar.setEnabled(true);
-                        JOptionPane.showMessageDialog(this, mensaje(ex), "Cambiar clave", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(this, VentanaLogin.mensajeError(ex), "Cambiar clave",
+                                JOptionPane.ERROR_MESSAGE);
                     });
                 }
             }, "cambiar-clave");
@@ -106,10 +104,5 @@ public class DialogoCambiarClave extends JDialog {
             campoNueva.setText("");
             campoNueva2.setText("");
         }
-    }
-
-    private static String mensaje(Exception ex) {
-        String m = ex.getMessage();
-        return (m == null || m.isBlank()) ? ex.toString() : m;
     }
 }

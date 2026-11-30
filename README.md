@@ -5,7 +5,7 @@ Aplicación distribuida (**Practica5**, paquete `com.daniel`, **JDK 21**, **Mave
 **Servidor** = registro RMI + presencia + cuentas + amistades. **Clientes** = objetos RMI remotos
 que además se sirven entre sí. **Los mensajes de chat NUNCA pasan por el servidor: son P2P
 cliente→cliente.** Escenario principal **(c)** (amistad dinámica + BD + registro + cambio de clave);
-cubre **(b)** (seeds estáticos + `cambiarClave`) y base para **(a)**.
+cubre **(b)** (seeds estáticos + `cambiarClave`) y por tanto **(a)** (conexión de varios clientes, avisos de conexión/desconexión y chat P2P).
 
 ## Estructura
 
@@ -53,7 +53,7 @@ peers llaman P2P. `Servidor` acepta `args[0]` como hostname.
 1. **Registro** `registrar(usuario, clave)`. **Login** `login(usuario, clave, ICliente, IPeer)`→token.
 2. **Conectar**: notificar `amigoConectado` a amigos online + `amigoConectado` al recién llegado por
    cada amigo; `claveCanal` por pareja; `getAmigos`; `getSolicitudesPendientes`. **Desconectar**
-   (`logout`/caída/`ping`): `amigoDesconectado` a amigos. *(Solo amigos; escenario a = todos.)*
+   (`logout`/caída/`ping`): `amigoDesconectado` a amigos. *(Solo a amigos.)*
 3. **P2P**: `IPeer.recibirMensaje(Mensaje, claveCanal)` directo; receptor valida `esValido`,
    amigo conectado, `claveCanal`, remitente≠yo. **Nada de chat por `IServidor`.**
 4. **Amistad**: `solicitarAmistad` → pendiente persistente → `nuevaSolicitud` → `responderSolicitud`

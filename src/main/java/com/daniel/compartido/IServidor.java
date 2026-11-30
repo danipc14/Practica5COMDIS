@@ -21,18 +21,6 @@ public interface IServidor extends Remote {
     // cliente es el callback privado (solo lo conoce el servidor) y peer lo que se reparte a los amigos
     String login(String usuario, char[] clave, ICliente cliente, IPeer peer) throws RemoteException, ExcepcionChat;
 
-    // igual que login, pero ademas devuelve snapshot (online + pendientes + soloAmigos); login sigue intacto
-    ResultadoLogin loginDetallado(String usuario, char[] clave, ICliente cliente, IPeer peer) throws RemoteException, ExcepcionChat;
-
-    // ESCENARIO (a): si el servidor arranca en modoSinAmistad, da de alta sin clave...
-    void registrarSinClave(String usuario) throws RemoteException, ExcepcionChat;
-
-    // ...y permite entrar sin clave (solo valido en modoSinAmistad; notifica a TODOS los conectados, no solo amigos)
-    ResultadoLogin loginSinClave(String usuario, ICliente cliente, IPeer peer) throws RemoteException, ExcepcionChat;
-
-    // usuarios conectados en este instante visibles para el que llama (todos en modoSinAmistad; amigos si no)
-    java.util.List<String> getOnline(String token) throws RemoteException, ExcepcionChat;
-
     // cierra la sesion y avisa a los amigos conectados
     void logout(String token) throws RemoteException, ExcepcionChat;
 

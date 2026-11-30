@@ -19,15 +19,9 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.List;
 
-/**
- * <b>Persona A.</b> Enviar y aceptar/rechazar amistad.
- *
- * <p>Usa {@code cliente.solicitarAmistad(...)}, {@code cliente.getSolicitudesPendientes()},
- * {@code cliente.responderSolicitud(origen, aceptar)} (RMI FUERA del EDT). La amistad no
- * se considera completa hasta que el otro <b>confirma</b>; las solicitudes pendientes se
- * piden al conectar. Cubre escenario (c) / opcional. Lo embebe la Persona B en
- * {@code VentanaPrincipal}.</p>
- */
+// panel de amistades (apartado c), va dentro de la ventana principal
+// arriba se envia una solicitud a un usuario por su nombre y abajo se aceptan o rechazan las pendientes
+// la amistad no existe hasta que el otro la acepta, y las solicitudes se guardan aunque el otro no este conectado
 public class PanelSolicitudes extends JPanel {
 
     private final Cliente cliente;
@@ -49,7 +43,7 @@ public class PanelSolicitudes extends JPanel {
         setLayout(new BorderLayout(4, 4));
         setBorder(BorderFactory.createTitledBorder("Amistad"));
 
-        // enviar solicitud por nombre conocido
+        // enviar solicitud a un nombre conocido
         JPanel envio = new JPanel();
         envio.setLayout(new BoxLayout(envio, BoxLayout.X_AXIS));
         envio.setBorder(new EmptyBorder(2, 2, 2, 2));
@@ -58,7 +52,7 @@ public class PanelSolicitudes extends JPanel {
         envio.add(botonEnviar);
         botonEnviar.addActionListener(e -> solicitar());
 
-        // pendientes recibidas
+        // solicitudes recibidas pendientes de responder
         listaPendientes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane scroll = new JScrollPane(listaPendientes);
         scroll.setPreferredSize(new Dimension(180, 100));
@@ -79,7 +73,7 @@ public class PanelSolicitudes extends JPanel {
         refrescar();
     }
 
-    /** recarga las solicitudes pendientes FUERA del EDT */
+    // vuelve a pedir las pendientes al servidor, se llama al conectarse y cuando llega el callback nuevaSolicitud
     public void refrescar() {
         if (!cliente.haySesion()) {
             return;
@@ -93,7 +87,10 @@ public class PanelSolicitudes extends JPanel {
                         modeloPendientes.addElement(p);
                     }
                 });
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                // no sacamos ventana porque se llama sola, pero avisamos en el panel
+                SwingUtilities.invokeLater(() ->
+                        estado.setText("No se pudieron cargar las solicitudes: " + VentanaLogin.mensajeError(ex)));
             }
         }, "solicitudes-pendientes");
         hilo.setDaemon(true);
@@ -106,18 +103,19 @@ public class PanelSolicitudes extends JPanel {
             estado.setText("Indica un usuario.");
             return;
         }
-        final String d = destino;
+        // el servidor comprueba que exista, que no sea uno mismo y que no seais ya amigos
         Thread hilo = new Thread(() -> {
             try {
-                cliente.solicitarAmistad(d);
+                cliente.solicitarAmistad(destino);
                 SwingUtilities.invokeLater(() -> {
-                    estado.setText("Solicitud enviada a " + d + ".");
+                    estado.setText("Solicitud enviada a " + destino + ".");
                     campoDestino.setText("");
                 });
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     estado.setText("No se pudo enviar.");
-                    JOptionPane.showMessageDialog(this, mensaje(ex), "Solicitar amistad", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, VentanaLogin.mensajeError(ex), "Solicitar amistad",
+                            JOptionPane.ERROR_MESSAGE);
                 });
             }
         }, "solicitar-amistad");
@@ -141,16 +139,12 @@ public class PanelSolicitudes extends JPanel {
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     estado.setText("No se pudo responder.");
-                    JOptionPane.showMessageDialog(this, mensaje(ex), "Solicitudes", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, VentanaLogin.mensajeError(ex), "Solicitudes",
+                            JOptionPane.ERROR_MESSAGE);
                 });
             }
         }, "responder-solicitud");
         hilo.setDaemon(true);
         hilo.start();
-    }
-
-    private static String mensaje(Exception ex) {
-        String m = ex.getMessage();
-        return (m == null || m.isBlank()) ? ex.toString() : m;
     }
 }
