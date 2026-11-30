@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 // implementacion del servidor, hereda de unicastremoteobject e implementa la interfaz remota
 // solo gestiona cuentas, sesiones y amistades, los mensajes nunca pasan por aqui
 // en todas las operaciones el usuario se saca del token, nunca de un parametro, para que nadie actue en nombre de otro
-public final class ServidorImpl extends UnicastRemoteObject implements IServidor, java.rmi.server.Unreferenced {
+public final class ServidorImpl extends UnicastRemoteObject implements IServidor {
 
     // intentos de login fallidos seguidos antes de bloquear el usuario un rato (contra fuerza bruta)
     private static final int MAX_FALLOS = 5;
@@ -350,19 +350,6 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     private record Pareja(Sesion otra, String claveCanal) {
     }
 
-    // RMI: ya no quedan referencias remotas a este objeto -> cerrar todas las sesiones
-    @Override
-    public void unreferenced() {
-        System.out.println("ServidorChat sin referencias remotas; cierro sesiones");
-        cerrarTodasSesiones();
-    }
-
-    public void cerrarTodasSesiones() {
-        for (Sesion s : sesiones.todas()) {
-            cerrarSesion(s);
-        }
-    }
-
     // ejecutado por el hilo de ping, cierra las sesiones de los clientes que no responden
     private void comprobarClientes() {
         for (Sesion sesion : sesiones.todas()) {
@@ -430,112 +417,5 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     private ExcepcionChat errorInterno(SQLException e) {
         System.err.println("Error de BD: " + e.getMessage());
         return new ExcepcionChat("Error interno del servidor");
-    }
-
-    // ---------------- grupos de amistad con nombre ----------------
-
-    @Override
-    public long crearGrupo(String token, String nombre) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        String g = normalizarGrupo(nombre);
-        try {
-            synchronized (estado) {
-                long id = bd.crearGrupo(sesion.getUsuario(), g);
-                if (id < 0) {
-                    throw new ExcepcionChat("Ya tienes un grupo llamado " + g);
-                }
-                return id;
-            }
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public void eliminarGrupo(String token, long grupo) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        try {
-            synchronized (estado) {
-                if (!bd.eliminarGrupo(sesion.getUsuario(), grupo)) {
-                    throw new ExcepcionChat("No existe ese grupo");
-                }
-            }
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public List<com.daniel.compartido.Grupo> getGrupos(String token) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        try {
-            return bd.getGrupos(sesion.getUsuario());
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public List<String> getMiembrosGrupo(String token, long grupo) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        try {
-            exigirPropietario(sesion.getUsuario(), grupo);
-            return bd.getMiembrosGrupo(grupo);
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public void anadirMiembroGrupo(String token, long grupo, String usuario) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        String otro = comprobarNombre(usuario);
-        try {
-            synchronized (estado) {
-                exigirPropietario(sesion.getUsuario(), grupo);
-                if (!bd.existeUsuario(otro)) {
-                    throw new ExcepcionChat("No existe el usuario " + otro);
-                }
-                // NO crea amistad; solo anade al grupo privado
-                if (!bd.anadirMiembroGrupo(grupo, otro)) {
-                    throw new ExcepcionChat(otro + " ya esta en el grupo");
-                }
-            }
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    @Override
-    public void quitarMiembroGrupo(String token, long grupo, String usuario) throws ExcepcionChat {
-        Sesion sesion = comprobarToken(token);
-        String otro = comprobarNombre(usuario);
-        try {
-            synchronized (estado) {
-                exigirPropietario(sesion.getUsuario(), grupo);
-                if (!bd.quitarMiembroGrupo(grupo, otro)) {
-                    throw new ExcepcionChat(otro + " no esta en el grupo");
-                }
-            }
-        } catch (SQLException e) {
-            throw errorInterno(e);
-        }
-    }
-
-    private void exigirPropietario(String propietario, long grupo) throws SQLException, ExcepcionChat {
-        if (!bd.esPropietarioGrupo(propietario, grupo)) {
-            throw new ExcepcionChat("No existe ese grupo");
-        }
-    }
-
-    private static String normalizarGrupo(String nombre) throws ExcepcionChat {
-        if (nombre == null) {
-            throw new ExcepcionChat("Nombre de grupo no valido");
-        }
-        String g = nombre.trim();
-        if (g.isEmpty() || g.length() > 50) {
-            throw new ExcepcionChat("Nombre de grupo no valido (1..50 caracteres)");
-        }
-        return g;
     }
 }

@@ -25,19 +25,3 @@ CREATE TABLE IF NOT EXISTS solicitudes (
     PRIMARY KEY (origen, destino),
     CHECK (origen <> destino)
 );
-
--- grupos de amistad con nombre, PRIVADOS de cada usuario (no compartidos)
-CREATE TABLE IF NOT EXISTS grupos (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    propietario TEXT NOT NULL REFERENCES usuarios(nombre) ON DELETE CASCADE,
-    nombre     TEXT NOT NULL,
-    creado     INTEGER NOT NULL,
-    UNIQUE (propietario, nombre)
-);
-
--- miembros de un grupo. NO crea amistad (amistades es aparte); miembro = usuario registrado
-CREATE TABLE IF NOT EXISTS miembros_grupo (
-    grupo   INTEGER NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
-    usuario TEXT NOT NULL REFERENCES usuarios(nombre) ON DELETE CASCADE,
-    PRIMARY KEY (grupo, usuario)
-);

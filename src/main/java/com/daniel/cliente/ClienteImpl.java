@@ -17,11 +17,6 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
 
     private final Cliente cliente;
 
-    public ClienteImpl(Cliente cliente) throws RemoteException {
-        super();
-        this.cliente = cliente;
-    }
-
     /** @param puerto puerto TCP en el que se exporta el callback (0 = anonimo; fijo mejor para firewalls) */
     public ClienteImpl(Cliente cliente, int puerto) throws RemoteException {
         super(puerto);
@@ -39,6 +34,7 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
             gestor.amigoConectado(nombre, peer, claveCanal);
         }
         cliente.actualizarPresencia();
+        cliente.avisar(nombre + " esta en linea.");
     }
 
     /** Un amigo se ha desconectado: olvidar su peer y su claveCanal. */
@@ -49,6 +45,7 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
             gestor.amigoDesconectado(nombre);
         }
         cliente.actualizarPresencia();
+        cliente.avisar(nombre + " se ha desconectado.");
     }
 
     /** Alguien le ha mandado una solicitud de amistad: hay que preguntar al usuario. */
@@ -61,6 +58,7 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
     @Override
     public void nuevoAmigo(String nombre) throws RemoteException {
         cliente.actualizarPresencia();
+        cliente.avisar("Ahora eres amigo de " + nombre + ".");
     }
 
     /** Se ha eliminado una amistad en ambos sentidos: dejamos de aceptar mensajes de ese usuario. */
@@ -71,6 +69,7 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
             gestor.amistadEliminada(nombre);
         }
         cliente.actualizarPresencia();
+        cliente.avisar(nombre + " ya no es tu amigo.");
     }
 
     /** El servidor comprueba periodicamente que seguimos vivos. NO-OP inmediato; NUNCA bloquear. */

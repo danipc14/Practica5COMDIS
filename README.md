@@ -21,32 +21,33 @@ servidor.policy  cliente.policy
 src/test/java/   JUnit 5
 ```
 
-## Compilar y probar
-
-```bash
-mvn clean verify        # compila + tests (JUnit 5)
-```
-
 ## Ejecutar
 
+Solo hace falta Java 21: el proyecto incluye el Maven Wrapper (`mvnw`), que descarga Maven la primera vez.
+En Windows, usar `mvnw.cmd` en lugar de `./mvnw`. Todo desde la carpeta del proyecto.
+
 ```bash
-CP="target/classes:$(mvn -q dependency:build-classpath -Dmdep.outputFile=/dev/stdout)"
+# 1) SERVIDOR: pregunta su IP por terminal (muestra las IPs de la máquina; Enter = localhost)
+./runServer.sh
 
-# 1) SERVIDOR (puerto registro 1099; BD chat.db; seeds si vacia)
-java -Djava.rmi.server.hostname=localhost -cp "$CP" com.daniel.servidor.Servidor localhost
-
-# 2) CLIENTE(S)  (en otra terminal/máquina)
-java -Djava.rmi.server.hostname=localhost -cp "$CP" com.daniel.cliente.Cliente localhost 1099 localhost 0
-#   args: [hostServidor] [puertoRegistro] [miHostname] [puertoCliente] [usuario] [clave]
-#   login directo sin GUI de login:
-java -Djava.rmi.server.hostname=localhost -cp "$CP" com.daniel.cliente.Cliente localhost 1099 localhost 0 ana 123456
+# 2) CLIENTE(S): una terminal por cliente; pregunta la IP del servidor (Enter = localhost),
+#    su propia IP se detecta sola
+./runClient.sh
 ```
+
+En Windows: `runServer.bat` y `runClient.bat`. Los scripts solo llaman a
+`./mvnw -q compile exec:exec@servidor` y `./mvnw -q compile exec:exec@cliente`.
+
+También se pueden pasar por argumentos (desde IntelliJ: *Program arguments*):
+- Servidor: `[ipDeEstaMaquina]`
+- Cliente: `[ipServidor] [puertoRegistro] [miIp] [puertoCliente] [usuario] [clave]`
+  (con usuario y clave entra directamente sin la ventana de login)
 
 Usuarios seed `ana/luis/marta/pedro`, clave `123456`. `chat.db` se crea sola.
 
-**Red real (varias máquinas):** poner `-Djava.rmi.server.hostname=<IP-alcanzable>` en servidor y cliente;
-el cliente debe ser **alcanzable** (puerto propio + firewall) porque el servidor hace callbacks y los
-peers llaman P2P. `Servidor` acepta `args[0]` como hostname.
+**Red real (varias máquinas):** en el servidor escribir su IP de red (no `localhost`); en cada cliente,
+la IP del servidor. El cliente debe ser **alcanzable** (firewall) porque el servidor hace callbacks y
+los peers llaman P2P; RMI usa puertos aleatorios, así que el firewall tiene que dejarlos pasar.
 
 ## Flujo
 
@@ -75,9 +76,3 @@ confidencialidad ni auth P2P fuerte.**
 Parejas. **A** servidor+BD+`servidor.policy`+`VentanaLogin/Registro/DialogoCambiarClave/PanelSolicitudes`;
 **B** cliente RMI+P2P+`VentanaPrincipal/PanelChat`+`cliente.policy`; **`compartido` JUNTOS**.
 `git` PR + revisión cruzada; `mvn clean verify`. Memoria + ética.
-
-
-## Grupos de amistad con nombre 
-
-`crearGrupo(token,nombre)`, `eliminarGrupo`, `getGrupos`, `getMiembrosGrupo`, `anadirMiembroGrupo`, `quitarMiembroGrupo`.
-Grupos **privados por usuario**; miembro = **usuario registrado**; **NO crea ni sustituye amistad** (`amistades` sigue separada); **no pasa por `IPeer`**; P2P y notificaciones siguen exigiendo amistad. Tablas `grupos` + `miembros_grupo`. GUI `PanelGrupos`.

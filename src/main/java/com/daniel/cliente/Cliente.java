@@ -11,8 +11,7 @@ import com.daniel.compartido.Mensaje;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import java.rmi.RemoteException;
-import java.rmi.registry.LocateRegistry;
-import java.rmi.registry.Registry;
+import java.rmi.Naming;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.Arrays;
 import java.util.List;
@@ -39,6 +38,18 @@ public class Cliente {
     private volatile String usuario;
     private volatile String token;
 
+    // averigua que ip de esta maquina se usa para llegar al servidor, asi no hay que escribirla
+    // un socket udp con connect no envia nada, solo hace que el sistema elija la interfaz de red de salida
+    private static String detectarMiIp(String hostServidor, int puerto) {
+        try (java.net.DatagramSocket s = new java.net.DatagramSocket()) {
+            s.connect(java.net.InetAddress.getByName(hostServidor), puerto);
+            java.net.InetAddress local = s.getLocalAddress();
+            return local.isAnyLocalAddress() ? null : local.getHostAddress();
+        } catch (Exception e) {
+            return null; // no se pudo detectar, rmi usara la que elija por defecto
+        }
+    }
+
     public Cliente(IServidor servidor, int puertoCliente) throws RemoteException {
         this.servidor = servidor;
         this.callback = new ClienteImpl(this, puertoCliente);
@@ -50,11 +61,25 @@ public class Cliente {
     // ------------------------------------------------------------------
 
     public static void main(String[] args) throws Exception {
-        String host = args.length > 0 ? args[0] : "localhost";
+        // ip del servidor: por argumento o preguntando por terminal como en la practica 4
+        String host;
+        if (args.length > 0 && !args[0].isBlank()) {
+            host = args[0];
+        } else {
+            System.out.print("IP del servidor (Enter = localhost): ");
+            java.util.Scanner sc = new java.util.Scanner(System.in);
+            // si no hay entrada (por ejemplo lanzado sin terminal) usamos localhost
+            host = sc.hasNextLine() ? sc.nextLine().trim() : "";
+            if (host.isEmpty()) host = "localhost";
+        }
         int puertoRegistro = args.length > 1 ? Integer.parseInt(args[1]) : IServidor.PUERTO_REGISTRO;
-        if (args.length > 2 && !args[2].isBlank()) {
-            // sin esto, en otra maquina el stub apunta a localhost y no se llega
-            System.setProperty("java.rmi.server.hostname", args[2]);
+
+        // nuestra propia ip va dentro de los stubs que reciben el servidor (callbacks) y los amigos (p2p)
+        // si no se pone, en ubuntu sale 127.0.1.1 y desde otra maquina no nos llegan avisos ni mensajes
+        String miIp = (args.length > 2 && !args[2].isBlank()) ? args[2] : detectarMiIp(host, puertoRegistro);
+        if (miIp != null) {
+            System.setProperty("java.rmi.server.hostname", miIp);
+            System.out.println("Esta maquina se anuncia como " + miIp);
         }
         int puertoCliente = args.length > 3 ? Integer.parseInt(args[3]) : PUERTO_CLIENTE_DEFECTO;
 
@@ -63,9 +88,10 @@ public class Cliente {
         System.setProperty("jdk.serialFilter", SERIAL_FILTER);
 
         // 1) registro rmi
-        Registry registry = LocateRegistry.getRegistry(host, puertoRegistro);
-        // 2) lookup del servidor
-        IServidor servidor = (IServidor) registry.lookup(IServidor.NOMBRE_SERVICIO);
+        // construimos la url rmi://host:puerto/nombre y buscamos el objeto en el registro con naming.lookup
+        String url = "rmi://" + host + ":" + puertoRegistro + "/" + IServidor.NOMBRE_SERVICIO;
+        // 2) lookup del servidor, cast a la interfaz y nunca a la implementacion
+        IServidor servidor = (IServidor) Naming.lookup(url);
 
         // 3) nuestros objetos remotos (ya exportados en el constructor)
         Cliente cliente = new Cliente(servidor, puertoCliente);
@@ -96,16 +122,8 @@ public class Cliente {
     // accesores para ClienteImpl / PeerImpl / GUI
     // ------------------------------------------------------------------
 
-    public IServidor getServidor() {
-        return servidor;
-    }
-
     public String getUsuario() {
         return usuario;
-    }
-
-    public String getToken() {
-        return token;
     }
 
     public boolean haySesion() {
@@ -116,18 +134,9 @@ public class Cliente {
         return gestor;
     }
 
-    /** el callback exportado que pasamos al servidor (nunca se reenvia a otros) */
-    public ICliente getCallback() {
-        return callback;
-    }
-
     /** el peer exportado que compartimos con los amigos para P2P */
     public IPeer getPeer() {
         return peer;
-    }
-
-    public VentanaPrincipal getVentana() {
-        return ventana;
     }
 
     // ------------------------------------------------------------------
@@ -270,6 +279,14 @@ public class Cliente {
         }
     }
 
+    // aviso para el usuario en la barra de estado (lo llama ClienteImpl desde el hilo rmi, por eso invokeLater)
+    public void avisar(String texto) {
+        VentanaPrincipal v = ventana;
+        if (v != null) {
+            SwingUtilities.invokeLater(() -> v.mostrarAviso(texto));
+        }
+    }
+
     /** solicitud de amistad nueva -> avisar (panel de la Persona A / estado) */
     public void solicitudNueva(String origen) {
         VentanaPrincipal v = ventana;
@@ -298,37 +315,5 @@ public class Cliente {
         if (clave != null) {
             Arrays.fill(clave, '\0');
         }
-    }
-
-    // ---------------- grupos de amistad con nombre ----------------
-
-    public long crearGrupo(String nombre) throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        return servidor.crearGrupo(token, nombre);
-    }
-
-    public void eliminarGrupo(long grupo) throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        servidor.eliminarGrupo(token, grupo);
-    }
-
-    public List<com.daniel.compartido.Grupo> getGrupos() throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        return servidor.getGrupos(token);
-    }
-
-    public List<String> getMiembrosGrupo(long grupo) throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        return servidor.getMiembrosGrupo(token, grupo);
-    }
-
-    public void anadirMiembroGrupo(long grupo, String usuario) throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        servidor.anadirMiembroGrupo(token, grupo, usuario);
-    }
-
-    public void quitarMiembroGrupo(long grupo, String usuario) throws RemoteException, ExcepcionChat {
-        exigirSesion();
-        servidor.quitarMiembroGrupo(token, grupo, usuario);
     }
 }

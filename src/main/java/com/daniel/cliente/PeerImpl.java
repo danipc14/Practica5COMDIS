@@ -24,11 +24,6 @@ public class PeerImpl extends UnicastRemoteObject implements IPeer {
 
     private final Cliente cliente;
 
-    public PeerImpl(Cliente cliente) throws RemoteException {
-        super();
-        this.cliente = cliente;
-    }
-
     /** @param puerto puerto TCP en el que se exporta este peer (0 = anonimo; fijo mejor para firewalls) */
     public PeerImpl(Cliente cliente, int puerto) throws RemoteException {
         super(puerto);

@@ -5,8 +5,6 @@ import com.daniel.compartido.IPeer;
 import com.daniel.compartido.Mensaje;
 
 import java.rmi.RemoteException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,10 +27,6 @@ public class GestorConversacion {
         this.propio = propio;
     }
 
-    public String getPropio() {
-        return propio;
-    }
-
     /** devuelve la conversacion con ese amigo, creandola si no existe */
     public Conversacion getOrCreate(String amigo) {
         return conversaciones.computeIfAbsent(amigo, a -> new Conversacion(propio, a));
@@ -40,21 +34,6 @@ public class GestorConversacion {
 
     public Conversacion get(String amigo) {
         return conversaciones.get(amigo);
-    }
-
-    public synchronized List<Conversacion> getConversaciones() {
-        return new ArrayList<>(conversaciones.values());
-    }
-
-    /** nombres de amigos que segun el servidor estan en linea (tenemos peer + claveCanal) */
-    public synchronized List<String> getAmigosConectados() {
-        List<String> online = new ArrayList<>();
-        for (Conversacion c : conversaciones.values()) {
-            if (c.estaConectado()) {
-                online.add(c.getAmigo());
-            }
-        }
-        return online;
     }
 
     // ---- eventos que llegan desde ClienteImpl (callbacks del servidor) ----

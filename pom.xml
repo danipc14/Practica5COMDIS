@@ -35,6 +35,41 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
+            <!-- para lanzar el servidor y los clientes con un comando, como runServer/runClient en gradle:
+                 ./mvnw compile exec:exec@servidor      ./mvnw compile exec:exec@cliente
+                 cada uno se lanza en su propia jvm (con exec:java maven cerraria el servidor al acabar el main) -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <executable>java</executable>
+                    <!-- para que el programa pueda leer lo que se escribe en la terminal (la ip) -->
+                    <inheritIo>true</inheritIo>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>servidor</id>
+                        <configuration>
+                            <arguments>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>com.daniel.servidor.Servidor</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>cliente</id>
+                        <configuration>
+                            <arguments>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>com.daniel.cliente.Cliente</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 

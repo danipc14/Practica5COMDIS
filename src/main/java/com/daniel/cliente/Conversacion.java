@@ -31,16 +31,6 @@ public class Conversacion {
         this.amigo = amigo;
     }
 
-    public Conversacion(String propio, String amigo, IPeer peer, String claveCanal) {
-        this(propio, amigo);
-        this.peer = peer;
-        this.claveCanal = claveCanal;
-    }
-
-    public String getPropio() {
-        return propio;
-    }
-
     public String getAmigo() {
         return amigo;
     }

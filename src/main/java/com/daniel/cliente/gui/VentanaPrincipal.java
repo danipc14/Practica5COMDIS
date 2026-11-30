@@ -45,7 +45,6 @@ public class VentanaPrincipal extends JFrame {
     private final PanelChat panelChat;
     private final JLabel estado;
     private PanelSolicitudes panelSolicitudes;
-    private PanelGrupos panelGrupos;
 
     public VentanaPrincipal(Cliente cliente) {
         super("Chat - " + (cliente.getUsuario() == null ? "" : cliente.getUsuario()));
@@ -123,18 +122,23 @@ public class VentanaPrincipal extends JFrame {
         JScrollPane scrollAmigos = new JScrollPane(listaAmigos);
         scrollAmigos.setPreferredSize(new Dimension(200, 0));
 
-        // solicitudes de amistad (Persona A) + grupos de amistad con nombre, embebido abajo de la lista
+        // solicitudes de amistad debajo de la lista de amigos, la lista se queda con el resto del alto
         panelSolicitudes = new PanelSolicitudes(cliente);
-        panelGrupos = new PanelGrupos(cliente);
-        JPanel surAmigos = new JPanel(new java.awt.GridLayout(2, 1));
-        surAmigos.add(panelSolicitudes);
-        surAmigos.add(panelGrupos);
-        JPanel panelAmigos = new JPanel(new BorderLayout());
-        panelAmigos.add(scrollAmigos, BorderLayout.CENTER);
-        panelAmigos.add(surAmigos, BorderLayout.SOUTH);
 
+        // boton para borrar al amigo seleccionado (la lista de amigos puede crecer o disminuir)
+        JButton botonEliminar = new JButton("Eliminar amigo");
+        botonEliminar.addActionListener(e -> eliminarAmigo());
+        JPanel listaYBoton = new JPanel(new BorderLayout());
+        listaYBoton.add(scrollAmigos, BorderLayout.CENTER);
+        listaYBoton.add(botonEliminar, BorderLayout.SOUTH);
+
+        JPanel panelAmigos = new JPanel(new BorderLayout());
+        panelAmigos.add(listaYBoton, BorderLayout.CENTER);
+        panelAmigos.add(panelSolicitudes, BorderLayout.SOUTH);
+
+        // columna izquierda algo mas ancha para que se lea bien el campo de usuario al solicitar
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, panelAmigos, panelChat);
-        split.setDividerLocation(220);
+        split.setDividerLocation(260);
 
         add(split, BorderLayout.CENTER);
         add(estado, BorderLayout.SOUTH);
@@ -163,7 +167,10 @@ public class VentanaPrincipal extends JFrame {
                 }
                 listaAmigos.repaint(); // repintar presencia
                 Conversacion c = panelChat.getConversacion();
-                if (c != null) {
+                if (c != null && !amigos.contains(c.getAmigo())) {
+                    // ya no es amigo (lo hemos eliminado o nos ha eliminado): cerramos su conversacion
+                    panelChat.setConversacion(null);
+                } else if (c != null) {
                     panelChat.refrescar();
                 }
             });
@@ -188,6 +195,42 @@ public class VentanaPrincipal extends JFrame {
             panelSolicitudes.refrescar();
         }
         refrescarAmigos();
+    }
+
+    // elimina al amigo seleccionado despues de confirmar, el servidor borra la amistad en los dos sentidos
+    // y avisa a los dos clientes, que olvidan la clave de canal y dejan de aceptar mensajes del otro
+    private void eliminarAmigo() {
+        String amigo = listaAmigos.getSelectedValue();
+        if (amigo == null) {
+            estado.setText("Selecciona un amigo para eliminarlo.");
+            return;
+        }
+        int respuesta = JOptionPane.showConfirmDialog(this,
+                "¿Seguro que quieres eliminar a " + amigo + " de tus amigos?",
+                "Eliminar amigo", JOptionPane.YES_NO_OPTION);
+        if (respuesta != JOptionPane.YES_OPTION) {
+            return;
+        }
+        // llamada rmi fuera del hilo de swing
+        Thread hilo = new Thread(() -> {
+            try {
+                cliente.eliminarAmigo(amigo);
+                SwingUtilities.invokeLater(() -> {
+                    estado.setText(amigo + " ya no es tu amigo.");
+                    refrescarAmigos();
+                });
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
+                        VentanaLogin.mensajeError(ex), "Eliminar amigo", JOptionPane.ERROR_MESSAGE));
+            }
+        }, "eliminar-amigo");
+        hilo.setDaemon(true);
+        hilo.start();
+    }
+
+    // muestra un aviso del servidor (conexiones, desconexiones, amistades) en la barra de abajo
+    public void mostrarAviso(String texto) {
+        estado.setText(texto);
     }
 
     /** pide al panel de solicitudes que recargue las pendientes */
