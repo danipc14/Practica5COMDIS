@@ -18,7 +18,6 @@ src/main/java/com/daniel/
                        VentanaPrincipal, PanelChat [B]
 src/main/resources/bd/   esquema.sql, datos_iniciales.sql
 servidor.policy  cliente.policy
-src/test/java/   JUnit 5
 ```
 
 ## Ejecutar

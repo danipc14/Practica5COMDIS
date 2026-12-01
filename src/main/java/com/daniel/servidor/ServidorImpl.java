@@ -112,7 +112,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                 }
 
                 // ---- ORDEN ESTRICTO ----
-                // (1) EN PRIMER LUGAR: notificar al RESTO que hay un nuevo cliente...
+                // EN PRIMER LUGAR: notificar al RESTO que hay un nuevo cliente...
                 java.util.List<java.util.concurrent.Future<?>> fs1 = new java.util.ArrayList<>();
                 for (Pareja p : pares) {
                     String nombreNuevo = sesion.getUsuario();
@@ -121,7 +121,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                 }
                 esperar(fs1);
 
-                // (2) POR OTRO LADO: informar al RECIEN CONECTADO de quien esta en linea...
+                // POR OTRO LADO: informar al RECIEN CONECTADO de quien esta en linea...
                 java.util.List<java.util.concurrent.Future<?>> fs2 = new java.util.ArrayList<>();
                 for (Pareja p : pares) {
                     String nombreOtro = p.otra().getUsuario();

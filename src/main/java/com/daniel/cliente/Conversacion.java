@@ -12,10 +12,10 @@ import java.util.List;
 
 /**
  * Historial local de una conversacion con un amigo y lo necesario para hablar
- * con el de forma <b>P2P directa</b> (nunca por el servidor).
+ * con el de forma P2P directa (nunca por el servidor).
  *
- * <p>Guarda la referencia remota {@link IPeer} del amigo y la <b>claveCanal</b>
- * secreta que el servidor ha dado a ambos para autenticar sus mensajes.</p>
+ * Guarda la referencia remota IPeer del amigo y la claveCanal
+ * secreta que el servidor ha dado a ambos para autenticar sus mensajes.
  */
 public class Conversacion {
 
@@ -79,8 +79,8 @@ public class Conversacion {
     }
 
     /**
-     * Envia un mensaje <b>directamente al peer del amigo</b> con mi nombre y la claveCanal.
-     * NUNCA pasa por {@link com.daniel.compartido.IServidor}. Tras enviar OK, registra el propio.
+     * Envia un mensaje directamente al peer del amigo con mi nombre y la claveCanal.
+     * NUNCA pasa por IServidor. Tras enviar OK, registra el propio.
      */
     public void enviar(String texto) throws RemoteException, ExcepcionChat {
         IPeer p;

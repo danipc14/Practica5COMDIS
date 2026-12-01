@@ -153,8 +153,8 @@ public class Cliente {
     }
 
     /**
-     * Inicia sesion. Prepara {@link #getGestor()} ANTES de llamar al servidor para no
-     * perder callbacks {@code amigoConectado} que el servidor manda en cuanto nos da el token.
+     * Inicia sesion. Prepara getGestor ANTES de llamar al servidor para no
+     * perder callbacks amigoConectado que el servidor manda en cuanto nos da el token.
      * Devuelve el token de sesion. Limpia la clave en memoria.
      */
     public String login(String usuario, char[] clave) throws RemoteException, ExcepcionChat {
@@ -187,7 +187,7 @@ public class Cliente {
         }
     }
 
-    /** cierra sesion (avisa a amigos) y des-exporta objetos. Idempotente. */
+    /** cierra sesion (avisa a amigos) y des-exporta objetos. */
     public synchronized void cerrar() {
         cerrarSesion();
         try {

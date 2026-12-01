@@ -7,24 +7,24 @@ import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 
 /**
- * Objeto RMI <b>del cliente</b> que recibe los <b>callbacks del servidor</b> ({@link ICliente}).
+ * Objeto RMI del cliente que recibe los callbacks del servidor
  *
- * <p>Presencia (amigo conectado/desconectado), amistad (nueva solicitud, nuevo amigo,
- * amistad eliminada) y {@code ping} de vida. NO se reenvia este objeto a otros clientes.
- * Toda actualizacion de la GUI se remarshaliza al EDT con {@link Cliente}.</p>
+ * Presencia (amigo conectado/desconectado), amistad (nueva solicitud, nuevo amigo,
+ * amistad eliminada) y ping de vida. NO se reenvia este objeto a otros clientes.
+ * Toda actualizacion de la GUI se remarshaliza al EDT con Cliente
  */
 public class ClienteImpl extends UnicastRemoteObject implements ICliente {
 
     private final Cliente cliente;
 
-    /** @param puerto puerto TCP en el que se exporta el callback (0 = anonimo; fijo mejor para firewalls) */
+    /** @param puerto puerto TCP en el que se exporta el callback */
     public ClienteImpl(Cliente cliente, int puerto) throws RemoteException {
         super(puerto);
         this.cliente = cliente;
     }
 
     /**
-     * Un amigo esta en linea: le dan su {@link IPeer} y una claveCanal nueva a ambos.
+     * Un amigo esta en linea: le dan su IPeer y una claveCanal nueva a ambos.
      * Se llama al conectarse un amigo y, al hacer login, por cada amigo ya conectado.
      */
     @Override

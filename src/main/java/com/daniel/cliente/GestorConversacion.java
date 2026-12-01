@@ -9,14 +9,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Mapa nombre -&gt; {@link Conversacion} + acceso a {@link IPeer}; envio P2P.
+ * Mapa nombre Conversacion + acceso a IPeer; envio P2P.
  *
- * <p>Recibe de {@link ClienteImpl} los eventos del servidor
- * ({@code amigoConectado}/{@code amigoDesconectado}/{@code amistadEliminada})
- * y guarda, por amigo, su referencia remota y su claveCanal. NO usa
- * {@link com.daniel.compartido.IServidor} para mensajes.</p>
- *
- * <p>(Tu compañero lo nombra {@code GestorConversaciones}; mismo rol.)</p>
+ * Recibe de ClienteImpl los eventos del servidor
+ * amigoConectado / amigoDesconectado}/ amistadEliminada
+ * y guarda, por amigo, su referencia remota y su claveCanal.
  */
 public class GestorConversacion {
 
