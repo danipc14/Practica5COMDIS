@@ -21,10 +21,6 @@ public class BaseDatos {
     private static final String[] USUARIOS_PRUEBA = {"ana", "luis", "marta", "pedro"};
     private static final String CLAVE_PRUEBA = "123456";
 
-    // hash y sal de un usuario, lo que hace falta para comprobar su clave en el login
-    public record Credenciales(String hash, String sal) {
-    }
-
     private final Connection conexion;
 
     // abre (o crea si no existe) el fichero de la bd, crea las tablas y si esta vacia mete los datos de prueba
@@ -42,12 +38,11 @@ public class BaseDatos {
 
 
     // inserta un usuario nuevo, devuelve false si ya existia
-    public synchronized boolean registrarUsuario(String nombre, String hash, String sal) throws SQLException {
-        String sql = "INSERT OR IGNORE INTO usuarios (nombre, hash, sal) VALUES (?, ?, ?)";
+    public synchronized boolean registrarUsuario(String nombre, String clave) throws SQLException {
+        String sql = "INSERT OR IGNORE INTO usuarios (nombre, clave) VALUES (?, ?)";
         try (PreparedStatement ps = conexion.prepareStatement(sql)) {
             ps.setString(1, nombre);
-            ps.setString(2, hash);
-            ps.setString(3, sal);
+            ps.setString(2, clave);
             return ps.executeUpdate() == 1;
         }
     }
@@ -61,21 +56,20 @@ public class BaseDatos {
         }
     }
 
-    // devuelve el hash y la sal del usuario, o null si no existe
-    public synchronized Credenciales getCredenciales(String nombre) throws SQLException {
-        try (PreparedStatement ps = conexion.prepareStatement("SELECT hash, sal FROM usuarios WHERE nombre = ?")) {
+    // devuelve la clave guardada del usuario, o null si no existe
+    public synchronized String getClave(String nombre) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement("SELECT clave FROM usuarios WHERE nombre = ?")) {
             ps.setString(1, nombre);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? new Credenciales(rs.getString("hash"), rs.getString("sal")) : null;
+                return rs.next() ? rs.getString("clave") : null;
             }
         }
     }
 
-    public synchronized void actualizarClave(String nombre, String hash, String sal) throws SQLException {
-        try (PreparedStatement ps = conexion.prepareStatement("UPDATE usuarios SET hash = ?, sal = ? WHERE nombre = ?")) {
-            ps.setString(1, hash);
-            ps.setString(2, sal);
-            ps.setString(3, nombre);
+    public synchronized void actualizarClave(String nombre, String clave) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement("UPDATE usuarios SET clave = ? WHERE nombre = ?")) {
+            ps.setString(1, clave);
+            ps.setString(2, nombre);
             ps.executeUpdate();
         }
     }
@@ -198,11 +192,10 @@ public class BaseDatos {
         }
     }
 
-    // crea los usuarios de prueba con su hash y despues carga sus amistades y solicitudes del script
+    // crea los usuarios de prueba y despues carga sus amistades y solicitudes del script
     private void cargarDatosIniciales() throws SQLException, IOException {
         for (String nombre : USUARIOS_PRUEBA) {
-            String sal = Seguridad.generarSal();
-            registrarUsuario(nombre, Seguridad.hash(CLAVE_PRUEBA.toCharArray(), sal), sal);
+            registrarUsuario(nombre, CLAVE_PRUEBA);
         }
         ejecutarScript("/bd/datos_iniciales.sql");
         System.out.println("BD: creados los usuarios de prueba " + String.join(", ", USUARIOS_PRUEBA)

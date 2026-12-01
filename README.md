@@ -63,7 +63,7 @@ los peers llaman P2P; RMI usa puertos aleatorios, así que el firewall tiene que
 
 ## Seguridad
 
-PBKDF2-HmacSHA256 100k + sal; `MessageDigest.isEqual`; `SecureRandom`; `char[]`+limpieza; token sesión +
+Claves guardadas en claro en la BD (decisión del grupo); comparación con `MessageDigest.isEqual`; `SecureRandom`; `char[]`+limpieza; token sesión +
 `claveCanal`; anti brute-force; `PreparedStatement`; `jdk.serialFilter`; `responseTimeout`;
 `ExcepcionChat` sin internos. **JDK 21 no usa `SecurityManager`**; `servidor.policy`/`cliente.policy`
 inactivas salvo `-Djava.security.manager=allow -Djava.security.policy=...` (p.ej. JDK 17); no

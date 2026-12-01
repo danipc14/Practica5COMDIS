@@ -37,10 +37,6 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     private final Map<String, Integer> fallos = new HashMap<>();
     private final Map<String, Long> bloqueados = new HashMap<>();
 
-    // sal fija para calcular un hash aunque el usuario no exista, asi el login tarda lo mismo
-    // y no se puede saber por el tiempo de respuesta si un usuario existe
-    private final String salFalsa = Seguridad.generarSal();
-
     // constructor obligatorio que llama a super() para exportar el objeto
     public ServidorImpl(BaseDatos bd) throws RemoteException {
         super();
@@ -67,8 +63,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                 throw new ExcepcionChat("La clave debe tener entre " + Seguridad.CLAVE_MIN + " y "
                         + Seguridad.CLAVE_MAX + " caracteres");
             }
-            String sal = Seguridad.generarSal();
-            if (!bd.registrarUsuario(nombre, Seguridad.hash(clave, sal), sal)) {
+            if (!bd.registrarUsuario(nombre, new String(clave))) {
                 throw new ExcepcionChat("Ese nombre de usuario ya existe");
             }
             System.out.println("Registrado el usuario " + nombre);
@@ -88,16 +83,8 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
             }
             comprobarBloqueo(nombre);
 
-            // comprobamos la clave fuera del cerrojo porque el hash tarda y no queremos parar al resto
-            BaseDatos.Credenciales cred = bd.getCredenciales(nombre);
-            boolean correcta;
-            if (cred != null) {
-                correcta = Seguridad.comprobarClave(clave, cred.hash(), cred.sal());
-            } else {
-                Seguridad.hash(clave, salFalsa); // solo para gastar el mismo tiempo
-                correcta = false;
-            }
-            if (!correcta) {
+            // comparamos la clave escrita con la guardada (null si el usuario no existe)
+            if (!Seguridad.comprobarClave(clave, bd.getClave(nombre))) {
                 anotarFallo(nombre);
                 throw new ExcepcionChat("Usuario o contraseña incorrectos");
             }
@@ -167,13 +154,10 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                         + Seguridad.CLAVE_MAX + " caracteres");
             }
             // pedimos la clave actual para que alguien que encuentre la sesion abierta no pueda cambiarla
-            BaseDatos.Credenciales cred = bd.getCredenciales(sesion.getUsuario());
-            if (cred == null || claveActual == null
-                    || !Seguridad.comprobarClave(claveActual, cred.hash(), cred.sal())) {
+            if (!Seguridad.comprobarClave(claveActual, bd.getClave(sesion.getUsuario()))) {
                 throw new ExcepcionChat("La clave actual no es correcta");
             }
-            String sal = Seguridad.generarSal();
-            bd.actualizarClave(sesion.getUsuario(), Seguridad.hash(claveNueva, sal), sal);
+            bd.actualizarClave(sesion.getUsuario(), new String(claveNueva));
             System.out.println(sesion.getUsuario() + " ha cambiado su clave");
         } catch (SQLException e) {
             throw errorInterno(e);

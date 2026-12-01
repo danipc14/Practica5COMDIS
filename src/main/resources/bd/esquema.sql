@@ -1,11 +1,10 @@
 -- esquema de la base de datos del chat (sqlite)
 -- se ejecuta cada vez que arranca el servidor, por eso todo lleva if not exists
 
--- usuarios registrados, la clave nunca se guarda en claro, solo el hash pbkdf2 y su sal
+-- usuarios registrados con su clave de acceso
 CREATE TABLE IF NOT EXISTS usuarios (
     nombre TEXT PRIMARY KEY,
-    hash   TEXT NOT NULL,
-    sal    TEXT NOT NULL
+    clave  TEXT NOT NULL
 );
 
 -- amistades confirmadas, como es biyectiva guardamos cada pareja una sola vez
