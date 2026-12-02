@@ -8,13 +8,8 @@ import java.rmi.RemoteException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Mapa nombre Conversacion + acceso a IPeer; envio P2P.
- *
- * Recibe de ClienteImpl los eventos del servidor
- * amigoConectado / amigoDesconectado}/ amistadEliminada
- * y guarda, por amigo, su referencia remota y su claveCanal.
- */
+// todas las conversaciones del cliente, una por amigo
+// aplica los avisos del servidor a la conversacion de cada amigo y es lo que consulta PeerImpl para validar mensajes
 public class GestorConversacion {
 
     private final String propio;
@@ -24,7 +19,7 @@ public class GestorConversacion {
         this.propio = propio;
     }
 
-    /** devuelve la conversacion con ese amigo, creandola si no existe */
+    // devuelve la conversacion con ese amigo y la crea si no existe
     public Conversacion getOrCreate(String amigo) {
         return conversaciones.computeIfAbsent(amigo, a -> new Conversacion(propio, a));
     }
@@ -33,14 +28,12 @@ public class GestorConversacion {
         return conversaciones.get(amigo);
     }
 
-    // ---- eventos que llegan desde ClienteImpl (callbacks del servidor) ----
-
-    /** el servidor me da el IPeer del amigo + claveCanal para hablar P2P */
+    // el servidor nos da el peer del amigo y la clave de canal para hablarle
     public void amigoConectado(String nombre, IPeer peer, String claveCanal) {
         getOrCreate(nombre).setConexion(peer, claveCanal);
     }
 
-    /** el amigo se ha desconectado: olvidar peer + clave */
+    // el amigo se ha desconectado, olvidamos su peer y su clave
     public void amigoDesconectado(String nombre) {
         Conversacion c = conversaciones.get(nombre);
         if (c != null) {
@@ -48,26 +41,24 @@ public class GestorConversacion {
         }
     }
 
-    /** la amistad se ha roto: quitar la conversacion por completo */
+    // ya no somos amigos, quitamos la conversacion entera
     public void amistadEliminada(String nombre) {
         conversaciones.remove(nombre);
     }
 
-    // ---- consultas que usa PeerImpl para validar mensajes entrantes ----
-
-    /** true si es amigo y tenemos su peer + claveCanal (esta conectado) */
+    // true si es un amigo conectado (tenemos su peer y su clave)
     public boolean esAmigoConectado(String nombre) {
         Conversacion c = conversaciones.get(nombre);
         return c != null && c.estaConectado();
     }
 
-    /** comprueba la claveCanal del remitente en tiempo constante */
+    // comprueba la clave de canal del remitente
     public boolean claveCanalCoincide(String amigo, String claveCanal) {
         Conversacion c = conversaciones.get(amigo);
         return c != null && c.claveCanalCoincide(claveCanal);
     }
 
-    /** registra un mensaje recibido en el historial local */
+    // guarda un mensaje recibido en la conversacion de su remitente
     public boolean recibir(Mensaje m) {
         if (m == null) {
             return false;
@@ -76,9 +67,7 @@ public class GestorConversacion {
         return true;
     }
 
-    // ---- envio P2P (NUNCA por el servidor) ----
-
-    /** manda un mensaje de texto directamente al peer del amigo */
+    // manda un mensaje directamente al peer del amigo
     public void enviar(String amigo, String texto) throws RemoteException, ExcepcionChat {
         Conversacion c = conversaciones.get(amigo);
         if (c == null) {

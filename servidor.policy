@@ -1,19 +1,14 @@
-// Politica de seguridad del SERVIDOR (Persona A).
-//
-// NOTA JDK 21: el SecurityManager esta eliminado/deprecado. El proyecto NO llama a
-// System.setSecurityManager(...), asi que este fichero NO tiene efecto por defecto.
-// Solo se usa si arrancas el servidor con SecurityManager activo, p.ej. en JDK 17:
+// politica de seguridad del servidor (tema 4.2 de los apuntes)
+// en java 21 el securitymanager esta obsoleto y el programa no lo activa, asi que este fichero solo se aplica
+// si se arranca con el securitymanager, por ejemplo en java 17:
 //   java -Djava.security.manager=allow -Djava.security.policy=servidor.policy com.daniel.servidor.Servidor localhost
-//
-// Principio de minimo privilegio: NO se concede AllPermission.
-// El servidor NO necesita permisos de red para P2P: los mensajes de chat van cliente->cliente;
-// el servidor solo escucha en el registro RMI + sus puertos y hace callbacks a los clientes.
+// no se da AllPermission, solo lo que necesita el servidor
 
 grant {
-    // RMI: registro (listen/accept en 1099 y puerto anonimo del objeto) + callbacks a clientes (connect)
+    // rmi: escuchar en el registro y en el puerto del objeto, y conectar con los clientes para los callbacks
     permission java.net.SocketPermission "*", "connect,accept,listen,resolve";
 
-    // RMI necesita cargar proxies/stubs y acceder a paquetes internos
+    // rmi necesita crear los proxies de los stubs y acceder a clases internas
     permission java.lang.RuntimePermission "createClassLoader";
     permission java.lang.RuntimePermission "getClassLoader";
     permission java.lang.RuntimePermission "setContextClassLoader";
@@ -22,7 +17,7 @@ grant {
     permission java.lang.RuntimePermission "accessClassInPackage.sun.*";
     permission java.lang.reflect.ReflectPermission "suppressAccessChecks";
 
-    // propiedades que toca/lee RMI y nuestro arranque
+    // propiedades que leen o cambian rmi y el arranque del servidor
     permission java.util.PropertyPermission "java.rmi.server.hostname", "read,write";
     permission java.util.PropertyPermission "java.rmi.*", "read,write";
     permission java.util.PropertyPermission "sun.rmi.*", "read,write";
@@ -38,16 +33,15 @@ grant {
     permission java.util.PropertyPermission "line.separator", "read";
     permission java.util.PropertyPermission "user.*", "read";
 
-    // base de datos SQLite: leer/escribir el fichero y su journal en el directorio de trabajo
-    // acota al fichero concreto en produccion:
+    // base de datos sqlite: el fichero chat.db y sus ficheros auxiliares
     permission java.io.FilePermission "chat.db", "read,write,delete";
     permission java.io.FilePermission "chat.db-journal", "read,write,delete";
     permission java.io.FilePermission "chat.db-wal", "read,write,delete";
     permission java.io.FilePermission "chat.db-shm", "read,write,delete";
-    // recursos dentro del classpath (esquema + datos iniciales)
+    // scripts sql del esquema y los datos iniciales
     permission java.io.FilePermission "target/classes/bd/-", "read";
     permission java.io.FilePermission "target/classes/bd/esquema.sql", "read";
     permission java.io.FilePermission "target/classes/bd/datos_iniciales.sql", "read";
-    // SQLite extrae su nativo a temp; permitir escritura en temp
+    // sqlite extrae su libreria nativa a la carpeta temporal
     permission java.io.FilePermission "${java.io.tmpdir}${/}-", "read,write,delete";
 };

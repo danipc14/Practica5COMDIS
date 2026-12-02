@@ -10,21 +10,16 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Historial local de una conversacion con un amigo y lo necesario para hablar
- * con el de forma P2P directa (nunca por el servidor).
- *
- * Guarda la referencia remota IPeer del amigo y la claveCanal
- * secreta que el servidor ha dado a ambos para autenticar sus mensajes.
- */
+// conversacion con un amigo: el historial de mensajes y lo necesario para escribirle por p2p
+// guarda el peer del amigo y la clave de canal que el servidor ha dado a los dos
 public class Conversacion {
 
     private final String propio;      // mi nombre de usuario
     private final String amigo;       // con quien hablo
     private final List<Mensaje> historial = new ArrayList<>();
 
-    private volatile IPeer peer;      // referencia remota RMI del amigo (null si offline)
-    private volatile String claveCanal; // secreto por pareja (null si no conectado)
+    private volatile IPeer peer;      // stub del peer del amigo, null si no esta conectado
+    private volatile String claveCanal; // clave de la pareja, null si no esta conectado
 
     public Conversacion(String propio, String amigo) {
         this.propio = propio;
@@ -35,12 +30,12 @@ public class Conversacion {
         return amigo;
     }
 
-    /** copia del historial local (mensajes enviados + recibidos) */
+    // copia del historial (mensajes enviados y recibidos)
     public synchronized List<Mensaje> getHistorial() {
         return new ArrayList<>(historial);
     }
 
-    /** true si hay referencia remota + claveCanal y el amigo esta (segun el servidor) en linea */
+    // true si tenemos el peer y la clave del amigo, es decir si esta conectado
     public boolean estaConectado() {
         return peer != null && claveCanal != null;
     }
@@ -49,19 +44,19 @@ public class Conversacion {
         return peer;
     }
 
-    /** el servidor nos avisa de que el amigo esta en linea y nos da su IPeer + claveCanal */
+    // guarda el peer y la clave que llegan con amigoConectado
     public synchronized void setConexion(IPeer peer, String claveCanal) {
         this.peer = peer;
         this.claveCanal = claveCanal;
     }
 
-    /** el amigo se ha desconectado o la amistad se ha roto: olvidamos peer y clave */
+    // el amigo se ha desconectado, olvidamos su peer y su clave
     public synchronized void olvidar() {
         this.peer = null;
         this.claveCanal = null;
     }
 
-    /** comparacion en tiempo constante de la claveCanal */
+    // compara la clave de un mensaje recibido con la nuestra en tiempo constante
     public synchronized boolean claveCanalCoincide(String clave) {
         if (this.claveCanal == null || clave == null) {
             return false;
@@ -71,17 +66,14 @@ public class Conversacion {
                 clave.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** anade un mensaje (recibido o enviado por mi) al historial local */
+    // anade un mensaje recibido al historial
     public synchronized void anadir(Mensaje m) {
         if (m != null) {
             historial.add(m);
         }
     }
 
-    /**
-     * Envia un mensaje directamente al peer del amigo con mi nombre y la claveCanal.
-     * NUNCA pasa por IServidor. Tras enviar OK, registra el propio.
-     */
+    // envia un mensaje directamente al peer del amigo con la clave de canal, nunca pasa por el servidor
     public void enviar(String texto) throws RemoteException, ExcepcionChat {
         IPeer p;
         String clave;
@@ -97,10 +89,10 @@ public class Conversacion {
             throw new ExcepcionChat("Mensaje invalido (vacio o demasiado largo; maximo "
                     + Mensaje.LONGITUD_MAXIMA + ")");
         }
-        // llamada RMI cliente -> cliente, sin intermediario
+        // llamada rmi de cliente a cliente
         p.recibirMensaje(m, clave);
         synchronized (this) {
-            historial.add(m); // solo lo anado tras un envio correcto
+            historial.add(m); // solo lo guardamos si se ha enviado bien
         }
     }
 }

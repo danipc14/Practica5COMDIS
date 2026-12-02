@@ -105,14 +105,13 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                     throw new ExcepcionChat("Ya hay una sesion abierta con ese usuario");
                 }
 
-                java.util.List<Sesion> otros = sesionesANotificar(sesion); // resto
+                java.util.List<Sesion> otros = sesionesANotificar(sesion); // amigos conectados
                 java.util.List<Pareja> pares = new java.util.ArrayList<>();
                 for (Sesion otra : otros) {
-                    pares.add(new Pareja(otra, Seguridad.generarToken())); // claveCanal nueva por pareja
+                    pares.add(new Pareja(otra, Seguridad.generarToken())); // clave de canal nueva para cada pareja
                 }
 
-                // ---- ORDEN ESTRICTO ----
-                // EN PRIMER LUGAR: notificar al RESTO que hay un nuevo cliente...
+                // primero avisamos a los amigos conectados de que ha entrado, con su peer y la clave
                 java.util.List<java.util.concurrent.Future<?>> fs1 = new java.util.ArrayList<>();
                 for (Pareja p : pares) {
                     String nombreNuevo = sesion.getUsuario();
@@ -121,7 +120,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
                 }
                 esperar(fs1);
 
-                // POR OTRO LADO: informar al RECIEN CONECTADO de quien esta en linea...
+                // despues le decimos al que entra que amigos estan en linea, con el peer de cada uno y la misma clave
                 java.util.List<java.util.concurrent.Future<?>> fs2 = new java.util.ArrayList<>();
                 for (Pareja p : pares) {
                     String nombreOtro = p.otra().getUsuario();
@@ -276,7 +275,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
     }
 
     // genera una clave de canal nueva para la pareja y se la da a los dos junto con el peer del otro
-    // se llama siempre con el cerrojo estado cogido; ORDEN: resto (b) primero, luego el otro (a)
+    // se llama siempre con el cerrojo estado cogido, primero se avisa a b y luego a a
     private void conectarPareja(Sesion a, Sesion b) {
         String claveCanal = Seguridad.generarToken();
         String nombreA = a.getUsuario();
@@ -287,7 +286,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
         esperar(java.util.List.of(a.avisarYEsperar(c -> c.amigoConectado(nombreB, peerB, claveCanal))));
     }
 
-    // cierra la sesion y avisa al resto conectado, se usa en logout, si falla un callback o si no responde al ping
+    // cierra la sesion y avisa a los amigos conectados, se usa en logout, si falla un callback o si no responde al ping
     private void cerrarSesion(Sesion sesion) {
         synchronized (estado) {
             if (!sesiones.eliminar(sesion)) {
@@ -305,7 +304,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
         }
     }
 
-    // sesiones a las que hay que avisar de los cambios de 'self': solo sus amigos conectados
+    // sesiones de los amigos conectados de un usuario, que son a los que hay que avisar de sus cambios
     private java.util.List<Sesion> sesionesANotificar(Sesion self) throws SQLException {
         java.util.List<Sesion> res = new java.util.ArrayList<>();
         for (String amigo : bd.getAmigos(self.getUsuario())) {
@@ -317,7 +316,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
         return res;
     }
 
-    // espera (con timeout) a que se hayan entregado los callbacks; ignora fallos porque 'alFallar' cierra la sesion
+    // espera como mucho 3 s a que se entreguen los avisos, si alguno falla su sesion ya se cierra sola
     private static void esperar(java.util.List<java.util.concurrent.Future<?>> futures) {
         for (java.util.concurrent.Future<?> f : futures) {
             try {
@@ -330,7 +329,7 @@ public final class ServidorImpl extends UnicastRemoteObject implements IServidor
         }
     }
 
-    // una sesion emparejada con su claveCanal para la fase de notificacion ordenada
+    // un amigo conectado junto con la clave de canal generada para la pareja
     private record Pareja(Sesion otra, String claveCanal) {
     }
 

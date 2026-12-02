@@ -23,14 +23,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-/**
- * <b>Persona B.</b> Panel de chat: historial, campo de texto y Enviar.
- *
- * <p>El envio es <b>P2P directo</b> a traves de {@link Conversacion#enviar(String)}
- * ({@code IPeer.recibirMensaje}); <b>nunca por el servidor</b>. NUNCA bloquea el EDT:
- * la llamada RMI se hace en un hilo aparte y la GUI se refresca con
- * {@link SwingUtilities#invokeLater(Runnable)}.</p>
- */
+// panel de chat de la derecha: historial de la conversacion, campo de texto y boton enviar
+// el envio va directo al peer del amigo, nunca por el servidor, y se hace en otro hilo para no congelar la ventana
 public class PanelChat extends JPanel {
 
     private static final DateTimeFormatter HORA =
@@ -51,13 +45,13 @@ public class PanelChat extends JPanel {
         setLayout(new BorderLayout(4, 4));
         setBorder(new EmptyBorder(4, 4, 4, 4));
 
-        // cabecera
+        // cabecera con el nombre del amigo y una linea de estado
         JPanel cabecera = new JPanel(new BorderLayout());
         etiquetaConversacion.setFont(etiquetaConversacion.getFont().deriveFont(Font.BOLD));
         cabecera.add(etiquetaConversacion, BorderLayout.NORTH);
         cabecera.add(estado, BorderLayout.SOUTH);
 
-        // historial
+        // historial de mensajes
         areaHistorial.setEditable(false);
         areaHistorial.setLineWrap(true);
         areaHistorial.setWrapStyleWord(true);
@@ -65,7 +59,7 @@ public class PanelChat extends JPanel {
         JScrollPane scroll = new JScrollPane(areaHistorial);
         scroll.setBorder(BorderFactory.createTitledBorder("Conversacion"));
 
-        // entrada
+        // campo para escribir y boton enviar
         JPanel entrada = new JPanel();
         entrada.setLayout(new BoxLayout(entrada, BoxLayout.X_AXIS));
         entrada.add(campoEntrada);
@@ -76,11 +70,11 @@ public class PanelChat extends JPanel {
         add(entrada, BorderLayout.SOUTH);
 
         botonEnviar.addActionListener(this::alPulsarEnviar);
-        campoEntrada.addActionListener(this::alPulsarEnviar); // Enter envia
+        campoEntrada.addActionListener(this::alPulsarEnviar); // enter tambien envia
         actualizarBoton();
     }
 
-    /** selecciona que conversacion mostrar */
+    // cambia la conversacion que se muestra (null para ninguna)
     public void setConversacion(Conversacion conversacion) {
         this.conversacion = conversacion;
         SwingUtilities.invokeLater(() -> {
@@ -96,7 +90,7 @@ public class PanelChat extends JPanel {
         return conversacion;
     }
 
-    /** re-lee el historial local de la conversacion; seguro desde cualquier hilo */
+    // vuelve a pintar el historial de la conversacion, se puede llamar desde cualquier hilo
     public void refrescar() {
         Conversacion c = conversacion;
         SwingUtilities.invokeLater(() -> {
@@ -118,10 +112,12 @@ public class PanelChat extends JPanel {
         });
     }
 
+    // nuestros mensajes salen como "yo"
     private String nombre(String remitente) {
         return remitente.equalsIgnoreCase(propio) ? "yo" : remitente;
     }
 
+    // comprueba el texto y lo envia al amigo seleccionado
     private void alPulsarEnviar(ActionEvent e) {
         Conversacion c = conversacion;
         if (c == null) {
@@ -143,10 +139,10 @@ public class PanelChat extends JPanel {
         estado.setText("Enviando...");
         final String aEnviar = texto;
 
-        // llamada RMI P2P FUERA del EDT
+        // la llamada rmi p2p va en otro hilo para no congelar la ventana
         Thread hilo = new Thread(() -> {
             try {
-                c.enviar(aEnviar); // -> IPeer.recibirMensaje(..., claveCanal), directo, sin servidor
+                c.enviar(aEnviar); // llama a recibirMensaje del peer del amigo, sin pasar por el servidor
                 SwingUtilities.invokeLater(() -> {
                     estado.setText(" ");
                     refrescar();
@@ -161,6 +157,7 @@ public class PanelChat extends JPanel {
         hilo.start();
     }
 
+    // solo se puede escribir si el amigo esta conectado
     private void actualizarBoton() {
         Conversacion c = conversacion;
         botonEnviar.setEnabled(c != null && c.estaConectado());

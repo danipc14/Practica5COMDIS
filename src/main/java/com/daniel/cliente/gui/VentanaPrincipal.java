@@ -27,15 +27,8 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * <b>Persona B.</b> Ventana principal: lista de amigos + presencia + panel de chat.
- *
- * <p>Se refresca por los callbacks RMI ({@code amigoConectado}/{@code amigoDesconectado}/
- * {@code nuevoAmigo}/{@code amistadEliminada}) que {@code ClienteImpl} reenvia ya en el EDT.
- * Las llamadas remotas ({@code getAmigos}, solicitudes...) se hacen FUERA del EDT.
- * Embebe {@link PanelChat} (B); deja hueco a {@code PanelSolicitudes} (tu compañero, Persona A).
- * Al cerrar hace logout + unexport via {@code Cliente.cerrar()}.</p>
- */
+// ventana principal del chat: lista de amigos y solicitudes a la izquierda y la conversacion a la derecha
+// se actualiza con los avisos del servidor y las llamadas remotas se hacen fuera del hilo de swing
 public class VentanaPrincipal extends JFrame {
 
     private final Cliente cliente;
@@ -56,25 +49,25 @@ public class VentanaPrincipal extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                cliente.cerrar(); // logout + unexport
+                cliente.cerrar(); // logout y desexportar los objetos
             }
         });
 
         refrescarAmigos();
-        pedirPendientes(); // solicitudes de amistad pendientes al conectar
+        pedirPendientes(); // solicitudes que llegaron mientras estabamos desconectados
     }
 
+    // monta el menu, la lista de amigos, el panel de solicitudes y el chat
     private void construir() {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(800, 500);
         setLocationRelativeTo(null);
 
-        // menu: cambiar clave (dialogo de la Persona A) + salir
+        // menu cuenta: cambiar clave y salir
         JMenuBar barra = new JMenuBar();
         JMenu menu = new JMenu("Cuenta");
         JMenuItem cambiarClave = new JMenuItem("Cambiar clave...");
         cambiarClave.addActionListener(e -> {
-            // dialogo de la Persona A; constructor muestra el dialogo
             new DialogoCambiarClave(this, cliente);
         });
         JMenuItem salir = new JMenuItem("Salir");
@@ -88,7 +81,7 @@ public class VentanaPrincipal extends JFrame {
         barra.add(menu);
         setJMenuBar(barra);
 
-        // lista de amigos (izquierda); el modelo guarda NOMBRES CRUDOS, la presencia la pinta el renderer
+        // lista de amigos, guarda solo los nombres y el (en linea) se pinta segun el gestor de conversaciones
         listaAmigos.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         listaAmigos.setBorder(BorderFactory.createTitledBorder("Amigos"));
         listaAmigos.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -105,6 +98,7 @@ public class VentanaPrincipal extends JFrame {
                 return comp;
             }
         });
+        // al seleccionar un amigo se muestra su conversacion
         listaAmigos.addListSelectionListener(ev -> {
             if (ev.getValueIsAdjusting()) {
                 return;
@@ -144,7 +138,7 @@ public class VentanaPrincipal extends JFrame {
         add(estado, BorderLayout.SOUTH);
     }
 
-    /** refresca la lista de amigos (con marca de presencia) FUERA del EDT */
+    // pide los amigos al servidor en otro hilo y repinta la lista con quien esta en linea
     public void refrescarAmigos() {
         if (!cliente.haySesion()) {
             return;
@@ -154,7 +148,7 @@ public class VentanaPrincipal extends JFrame {
             try {
                 amigos.addAll(cliente.getAmigos());
             } catch (Exception e) {
-                // si falla, mostramos lo que sepa el gestor
+                // si falla dejamos la lista vacia
             }
             SwingUtilities.invokeLater(() -> {
                 String seleccionado = listaAmigos.getSelectedValue();
@@ -165,10 +159,10 @@ public class VentanaPrincipal extends JFrame {
                 if (seleccionado != null) {
                     listaAmigos.setSelectedValue(seleccionado, true);
                 }
-                listaAmigos.repaint(); // repintar presencia
+                listaAmigos.repaint(); // para que se actualice el en linea
                 Conversacion c = panelChat.getConversacion();
                 if (c != null && !amigos.contains(c.getAmigo())) {
-                    // ya no es amigo (lo hemos eliminado o nos ha eliminado): cerramos su conversacion
+                    // ya no es amigo (lo hemos eliminado o nos ha eliminado), cerramos su conversacion
                     panelChat.setConversacion(null);
                 } else if (c != null) {
                     panelChat.refrescar();
@@ -179,7 +173,7 @@ public class VentanaPrincipal extends JFrame {
         hilo.start();
     }
 
-    /** mensaje P2P recibido: refrescar lista + panel si es el amigo seleccionado */
+    // ha llegado un mensaje, refrescamos el chat si es del amigo que tenemos abierto
     public void mensajeRecibido(Mensaje m) {
         refrescarAmigos();
         Conversacion c = panelChat.getConversacion();
@@ -188,7 +182,7 @@ public class VentanaPrincipal extends JFrame {
         }
     }
 
-    /** solicitud de amistad nueva (callback del servidor) */
+    // ha llegado una solicitud de amistad, avisamos y recargamos las pendientes
     public void solicitudNueva(String origen) {
         estado.setText("Nueva solicitud de amistad de " + origen + ".");
         if (panelSolicitudes != null) {
@@ -233,7 +227,7 @@ public class VentanaPrincipal extends JFrame {
         estado.setText(texto);
     }
 
-    /** pide al panel de solicitudes que recargue las pendientes */
+    // recarga las solicitudes pendientes
     private void pedirPendientes() {
         if (panelSolicitudes != null) {
             panelSolicitudes.refrescar();

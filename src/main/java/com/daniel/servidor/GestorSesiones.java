@@ -62,10 +62,7 @@ public class GestorSesiones {
             avisarYEsperar(aviso);
         }
 
-        /**
-         * Como {@link #avisar} pero devuelve un {@link java.util.concurrent.Future} para poder
-         * <b>esperar a que el callback se haya entregado</b> (orden estricto). Mantiene FIFO por cliente.
-         */
+        // igual que avisar pero devuelve un future para poder esperar a que el aviso se haya entregado
         public java.util.concurrent.Future<?> avisarYEsperar(Aviso aviso) {
             try {
                 return hiloAvisos.submit(() -> {
@@ -93,7 +90,7 @@ public class GestorSesiones {
     private final Map<String, Sesion> porToken = new HashMap<>();
     private final Map<String, Sesion> porUsuario = new HashMap<>();
 
-    // lo que hay que hacer cuando un callback falla (lo pone ServidorImpl para cerrar la sesion y avisar a los amigos)
+    // lo que se hace cuando falla un callback, ServidorImpl cierra la sesion y avisa a los amigos
     private final Consumer<Sesion> alFallar;
 
     public GestorSesiones(Consumer<Sesion> alFallar) {

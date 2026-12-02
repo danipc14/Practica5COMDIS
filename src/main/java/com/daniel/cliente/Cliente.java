@@ -17,14 +17,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+// clase principal del cliente, hace de intermediario entre las ventanas y el servidor
+// guarda el stub del servidor, el token y los dos objetos remotos del cliente (callback y peer)
 public class Cliente {
 
     public static final int PUERTO_CLIENTE_DEFECTO = 0;
 
-    // timeout de RMI para callbacks/peer, no colgar nunca
+    // timeout de las llamadas rmi, para no quedarnos colgados si el otro no responde
     public static final int RESPONSE_TIMEOUT_MS = 5000;
 
-    // filtro de deserializacion para no recibir objetos enormes/maliciosos
+    // limites a lo que se deserializa, para que no nos manden objetos enormes
     public static final String SERIAL_FILTER =
             "maxdepth=20;maxrefs=1000;maxarray=10000;maxbytes=100000";
 
@@ -50,15 +52,12 @@ public class Cliente {
         }
     }
 
+    // crea y exporta los dos objetos remotos del cliente
     public Cliente(IServidor servidor, int puertoCliente) throws RemoteException {
         this.servidor = servidor;
         this.callback = new ClienteImpl(this, puertoCliente);
         this.peer = new PeerImpl(this, puertoCliente);
     }
-
-    // ------------------------------------------------------------------
-    // arranque
-    // ------------------------------------------------------------------
 
     public static void main(String[] args) throws Exception {
         // ip del servidor: por argumento o preguntando por terminal como en la practica 4
@@ -83,32 +82,29 @@ public class Cliente {
         }
         int puertoCliente = args.length > 3 ? Integer.parseInt(args[3]) : PUERTO_CLIENTE_DEFECTO;
 
-        // robustez + seguridad de transporte RMI
+        // timeout y filtro de deserializacion para las llamadas rmi
         System.setProperty("sun.rmi.transport.tcp.responseTimeout", Integer.toString(RESPONSE_TIMEOUT_MS));
         System.setProperty("jdk.serialFilter", SERIAL_FILTER);
 
-        // 1) registro rmi
-        // construimos la url rmi://host:puerto/nombre y buscamos el objeto en el registro con naming.lookup
+        // construimos la url rmi://host:puerto/nombre y buscamos el servidor en el registro con naming.lookup
         String url = "rmi://" + host + ":" + puertoRegistro + "/" + IServidor.NOMBRE_SERVICIO;
-        // 2) lookup del servidor, cast a la interfaz y nunca a la implementacion
+        // cast a la interfaz y nunca a la implementacion
         IServidor servidor = (IServidor) Naming.lookup(url);
 
-        // 3) nuestros objetos remotos (ya exportados en el constructor)
+        // creamos el cliente, que exporta sus objetos remotos
         Cliente cliente = new Cliente(servidor, puertoCliente);
 
-        // 4) logout + unexport al salir
+        // al salir hacemos logout y desexportamos los objetos
         Runtime.getRuntime().addShutdownHook(new Thread(cliente::cerrar, "cliente-shutdown"));
 
         if (args.length >= 6 && !args[4].isBlank()) {
-            // modo directo sin GUI de login
+            // con usuario y clave por argumento entramos directamente sin la ventana de login
             cliente.login(args[4], args[5].toCharArray());
             cliente.abrirVentanaPrincipal();
         } else {
-            // 5) abrir el login (lo implementa la Persona A); ella llamara a cliente.login(...)
-            //    y luego a cliente.abrirVentanaPrincipal()
+            // abrimos la ventana de login, que llamara a login y despues a abrirVentanaPrincipal
             SwingUtilities.invokeLater(() -> {
                 try {
-                    // Persona A: login + registro; llama cliente.login(...) -> cliente.abrirVentanaPrincipal()
                     new VentanaLogin(cliente);
                 } catch (Exception e) {
                     System.err.println("No se pudo abrir el login: " + e.getMessage());
@@ -117,10 +113,6 @@ public class Cliente {
             });
         }
     }
-
-    // ------------------------------------------------------------------
-    // accesores para ClienteImpl / PeerImpl / GUI
-    // ------------------------------------------------------------------
 
     public String getUsuario() {
         return usuario;
@@ -134,16 +126,12 @@ public class Cliente {
         return gestor;
     }
 
-    /** el peer exportado que compartimos con los amigos para P2P */
+    // el peer que el servidor reparte a nuestros amigos
     public IPeer getPeer() {
         return peer;
     }
 
-    // ------------------------------------------------------------------
-    // cuenta (Persona A usa sus dialogos; esto son los metodos remotos)
-    // ------------------------------------------------------------------
-
-    /** dar de alta un usuario nuevo (nombre + clave). No inicia sesion. */
+    // da de alta un usuario nuevo, no inicia sesion
     public void registrar(String usuario, char[] clave) throws RemoteException, ExcepcionChat {
         try {
             servidor.registrar(usuario, clave);
@@ -152,14 +140,10 @@ public class Cliente {
         }
     }
 
-    /**
-     * Inicia sesion. Prepara getGestor ANTES de llamar al servidor para no
-     * perder callbacks amigoConectado que el servidor manda en cuanto nos da el token.
-     * Devuelve el token de sesion. Limpia la clave en memoria.
-     */
+    // inicia sesion y guarda el token, pasa al servidor nuestro callback y nuestro peer
+    // el gestor se crea antes de llamar al servidor para no perder los amigoConectado que llegan durante el login
     public String login(String usuario, char[] clave) throws RemoteException, ExcepcionChat {
         String nombre = normalizar(usuario);
-        // estado preparado antes del callback asincrono
         this.usuario = nombre;
         this.gestor = new GestorConversacion(nombre);
         try {
@@ -167,6 +151,7 @@ public class Cliente {
             this.token = nuevoToken;
             return nuevoToken;
         } catch (RemoteException | ExcepcionChat e) {
+            // si falla deshacemos lo preparado
             this.usuario = null;
             this.gestor = null;
             this.token = null;
@@ -176,7 +161,7 @@ public class Cliente {
         }
     }
 
-    /** cambia mi clave de acceso (pide la actual para confirmar). Limpia ambos arrays. */
+    // cambia la clave, pide la actual para confirmar
     public void cambiarClave(char[] claveActual, char[] claveNueva) throws RemoteException, ExcepcionChat {
         exigirSesion();
         try {
@@ -187,7 +172,7 @@ public class Cliente {
         }
     }
 
-    /** cierra sesion (avisa a amigos) y des-exporta objetos. */
+    // cierra la sesion y desexporta los objetos remotos, se usa al salir del programa
     public synchronized void cerrar() {
         cerrarSesion();
         try {
@@ -206,7 +191,7 @@ public class Cliente {
         peer = null;
     }
 
-    /** solo cierra la sesion remota, sin des-exportar (para volver a hacer login). */
+    // solo hace logout en el servidor, sin desexportar los objetos
     public synchronized void cerrarSesion() {
         String t = token;
         token = null;
@@ -216,15 +201,12 @@ public class Cliente {
             try {
                 servidor.logout(t);
             } catch (Exception ignored) {
-                // al cerrar, si el servidor ya no esta no hay nada mas que hacer
+                // si el servidor ya no esta no hay nada mas que hacer
             }
         }
     }
 
-    // ------------------------------------------------------------------
-    // amistad (delega en IServidor; la parte visual es de la Persona A)
-    // ------------------------------------------------------------------
-
+    // operaciones de amistad, todas llaman al servidor anadiendo el token
     public void solicitarAmistad(String destino) throws RemoteException, ExcepcionChat {
         exigirSesion();
         servidor.solicitarAmistad(token, destino);
@@ -250,11 +232,9 @@ public class Cliente {
         servidor.eliminarAmigo(token, amigo);
     }
 
-    // ------------------------------------------------------------------
-    // notificaciones -> GUI (EDT)
-    // ------------------------------------------------------------------
+    // avisos para la ventana, llegan desde hilos rmi y por eso se pasan al hilo de swing con invokeLater
 
-    /** abre la ventana principal en el EDT */
+    // abre la ventana principal
     public void abrirVentanaPrincipal() {
         SwingUtilities.invokeLater(() -> {
             ventana = new VentanaPrincipal(this);
@@ -263,7 +243,7 @@ public class Cliente {
         });
     }
 
-    /** mensaje P2P recibido -> panel de chat */
+    // ha llegado un mensaje, lo mostramos en el chat
     public void notificarMensajeRecibido(Mensaje m) {
         VentanaPrincipal v = ventana;
         if (v != null) {
@@ -271,7 +251,7 @@ public class Cliente {
         }
     }
 
-    /** cambio de presencia/amistad -> refrescar lista */
+    // ha cambiado la presencia o la amistad de alguien, refrescamos la lista de amigos
     public void actualizarPresencia() {
         VentanaPrincipal v = ventana;
         if (v != null) {
@@ -279,7 +259,7 @@ public class Cliente {
         }
     }
 
-    // aviso para el usuario en la barra de estado (lo llama ClienteImpl desde el hilo rmi, por eso invokeLater)
+    // muestra un aviso en la barra de estado
     public void avisar(String texto) {
         VentanaPrincipal v = ventana;
         if (v != null) {
@@ -287,7 +267,7 @@ public class Cliente {
         }
     }
 
-    /** solicitud de amistad nueva -> avisar (panel de la Persona A / estado) */
+    // ha llegado una solicitud de amistad nueva
     public void solicitudNueva(String origen) {
         VentanaPrincipal v = ventana;
         if (v != null) {
@@ -295,8 +275,7 @@ public class Cliente {
         }
     }
 
-    // ------------------------------------------------------------------
-
+    // lanza excepcion si todavia no se ha iniciado sesion
     private void exigirSesion() throws ExcepcionChat {
         if (token == null) {
             throw new ExcepcionChat("Sesion no valida, vuelve a iniciar sesion");
@@ -310,7 +289,7 @@ public class Cliente {
         return usuario.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** sobreescribe la clave en memoria */
+    // sobreescribe la clave en memoria cuando ya no la necesitamos
     public static void borrar(char[] clave) {
         if (clave != null) {
             Arrays.fill(clave, '\0');

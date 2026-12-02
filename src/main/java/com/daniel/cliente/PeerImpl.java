@@ -7,18 +7,13 @@ import com.daniel.compartido.Mensaje;
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 
-/**
- * Objeto RMI del cliente que recibe mensajes P2P directamente de otros clientes.
- *
- * Esta interfaz IPEER es la UNICA via por la que viajan los mensajes de chat:
- * nunca pasan por el servidor. Cada mensaje se valida.
- * Si algo falla se descarta y se lanza ExcepcionChat; nadie puede hacerse pasar por otro.
- */
+// objeto remoto del cliente que recibe los mensajes de sus amigos directamente, sin pasar por el servidor
+// valida cada mensaje y si algo falla lo descarta, asi nadie puede hacerse pasar por otro
 public class PeerImpl extends UnicastRemoteObject implements IPeer {
 
     private final Cliente cliente;
 
-    /** @param puerto puerto TCP en el que se exporta este peer */
+    // se exporta en el puerto indicado (0 = uno libre cualquiera)
     public PeerImpl(Cliente cliente, int puerto) throws RemoteException {
         super(puerto);
         this.cliente = cliente;
@@ -26,13 +21,13 @@ public class PeerImpl extends UnicastRemoteObject implements IPeer {
 
     @Override
     public void recibirMensaje(Mensaje mensaje, String claveCanal) throws RemoteException, ExcepcionChat {
-        // formato
+        // formato del mensaje
         if (mensaje == null || !mensaje.esValido()) {
             throw new ExcepcionChat("Mensaje invalido");
         }
         String remitente = mensaje.getRemitente();
 
-        // no me puedo mandar mensajes a mi mismo
+        // nadie puede mandarnos un mensaje con nuestro propio nombre
         if (remitente.equalsIgnoreCase(cliente.getUsuario())) {
             throw new ExcepcionChat("Remitente no valido");
         }
@@ -42,17 +37,17 @@ public class PeerImpl extends UnicastRemoteObject implements IPeer {
             throw new ExcepcionChat("No hay sesion activa");
         }
 
-        // remitente es un amigo conectado
+        // el remitente tiene que ser un amigo conectado
         if (!gestor.esAmigoConectado(remitente)) {
             throw new ExcepcionChat("Remitente no es un amigo conectado");
         }
 
-        // claveCanal correcta para esa pareja
+        // la clave de canal tiene que ser la de esa pareja
         if (!gestor.claveCanalCoincide(remitente, claveCanal)) {
             throw new ExcepcionChat("Clave de canal incorrecta");
         }
 
-        // ok: registrar + notificar a la GUI (sin pasar por el servidor)
+        // mensaje valido, lo guardamos y lo mostramos en la ventana
         gestor.recibir(mensaje);
         cliente.notificarMensajeRecibido(mensaje);
     }

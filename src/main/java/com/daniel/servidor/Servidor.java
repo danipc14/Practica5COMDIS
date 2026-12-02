@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Scanner;
 
 // clase principal del servidor del chat
-// uso: java com.daniel.servidor.Servidor [ip_de_esta_maquina]   (si no se pasa, se pregunta por terminal)
 public class Servidor {
 
     // fichero de la base de datos, se crea en la carpeta desde la que se lanza el servidor

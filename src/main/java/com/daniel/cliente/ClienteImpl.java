@@ -6,27 +6,19 @@ import com.daniel.compartido.IPeer;
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 
-/**
- * Objeto RMI del cliente que recibe los callbacks del servidor
- *
- * Presencia (amigo conectado/desconectado), amistad (nueva solicitud, nuevo amigo,
- * amistad eliminada) y ping de vida. NO se reenvia este objeto a otros clientes.
- * Toda actualizacion de la GUI se remarshaliza al EDT con Cliente
- */
+// objeto remoto del cliente que recibe los avisos del servidor (callbacks)
+// solo lo conoce el servidor, nunca se reenvia a otros clientes
 public class ClienteImpl extends UnicastRemoteObject implements ICliente {
 
     private final Cliente cliente;
 
-    /** @param puerto puerto TCP en el que se exporta el callback */
+    // se exporta en el puerto indicado (0 = uno libre cualquiera)
     public ClienteImpl(Cliente cliente, int puerto) throws RemoteException {
         super(puerto);
         this.cliente = cliente;
     }
 
-    /**
-     * Un amigo esta en linea: le dan su IPeer y una claveCanal nueva a ambos.
-     * Se llama al conectarse un amigo y, al hacer login, por cada amigo ya conectado.
-     */
+    // un amigo esta en linea, guardamos su peer y la clave de canal para poder escribirle
     @Override
     public void amigoConectado(String nombre, IPeer peer, String claveCanal) throws RemoteException {
         GestorConversacion gestor = cliente.getGestor();
@@ -37,7 +29,7 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
         cliente.avisar(nombre + " esta en linea.");
     }
 
-    /** Un amigo se ha desconectado: olvidar su peer y su claveCanal. */
+    // un amigo se ha desconectado, olvidamos su peer y su clave
     @Override
     public void amigoDesconectado(String nombre) throws RemoteException {
         GestorConversacion gestor = cliente.getGestor();
@@ -48,20 +40,20 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
         cliente.avisar(nombre + " se ha desconectado.");
     }
 
-    /** Alguien le ha mandado una solicitud de amistad: hay que preguntar al usuario. */
+    // alguien nos ha mandado una solicitud de amistad
     @Override
     public void nuevaSolicitud(String origen) throws RemoteException {
         cliente.solicitudNueva(origen);
     }
 
-    /** Una solicitud ha sido aceptada: nuevo amigo (biyectivo). Si esta conectado, llega amigoConectado. */
+    // se ha aceptado una solicitud, si el amigo esta conectado despues llega amigoConectado
     @Override
     public void nuevoAmigo(String nombre) throws RemoteException {
         cliente.actualizarPresencia();
         cliente.avisar("Ahora eres amigo de " + nombre + ".");
     }
 
-    /** Se ha eliminado una amistad en ambos sentidos: dejamos de aceptar mensajes de ese usuario. */
+    // se ha eliminado la amistad, borramos la conversacion y dejamos de aceptar sus mensajes
     @Override
     public void amistadEliminada(String nombre) throws RemoteException {
         GestorConversacion gestor = cliente.getGestor();
@@ -72,9 +64,9 @@ public class ClienteImpl extends UnicastRemoteObject implements ICliente {
         cliente.avisar(nombre + " ya no es tu amigo.");
     }
 
-    /** El servidor comprueba periodicamente que seguimos vivos. NO-OP inmediato; NUNCA bloquear. */
+    // el servidor lo llama para ver si seguimos vivos, basta con responder
     @Override
     public void ping() throws RemoteException {
-        // no hacemos nada; el servidor solo necesita que respondamos
+        // no hacemos nada
     }
 }

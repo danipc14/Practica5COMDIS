@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 // utilidades de seguridad del servidor: comprobar claves, tokens y validacion de datos
-// todo es static y sin estado (salvo el SecureRandom, que es thread safe) asi que se puede usar desde varios hilos rmi
+// todo es static y sin estado, asi que se puede usar desde varios hilos rmi a la vez
 public final class Seguridad {
 
     // nombres de 3 a 20 caracteres, solo minusculas, numeros y _ (normalizamos antes a minusculas)
@@ -39,7 +39,7 @@ public final class Seguridad {
         return clave != null && clave.length >= CLAVE_MIN && clave.length <= CLAVE_MAX;
     }
 
-    // compara la clave escrita con la guardada en la bd, en tiempo constante para no dar pistas por el tiempo de respuesta
+    // compara la clave escrita con la guardada en la bd, en tiempo constante para no dar pistas
     public static boolean comprobarClave(char[] clave, String claveGuardada) {
         return clave != null && iguales(new String(clave), claveGuardada);
     }

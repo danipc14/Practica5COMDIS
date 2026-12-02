@@ -1,16 +1,14 @@
-// Politica de seguridad del CLIENTE
-//
-// Solo se usa si arrancas el cliente con SecurityManager activo, p.ej. en JDK 17:
+// politica de seguridad del cliente (tema 4.2 de los apuntes)
+// en java 21 el securitymanager esta obsoleto y el programa no lo activa, asi que este fichero solo se aplica
+// si se arranca con el securitymanager, por ejemplo en java 17:
 //   java -Djava.security.manager=allow -Djava.security.policy=cliente.policy com.daniel.cliente.Cliente
-//
-// Principio de minimo privilegio: NO se concede AllPermission. En particular el cliente
-// NO lee la base de datos del servidor (chat.db): eso solo lo toca el servidor.
+// no se da AllPermission, y el cliente no tiene acceso a la base de datos, eso solo lo toca el servidor
 
 grant {
-    // RMI: cliente exportado (accept/listen) + conexiones al registro (1099) y al servidor/peers
+    // rmi: escuchar en los puertos de nuestros objetos y conectar con el registro, el servidor y los amigos
     permission java.net.SocketPermission "*", "connect,accept,listen,resolve";
 
-    // RMI necesita cargar proxies/stubs y acceder a paquetes internos
+    // rmi necesita crear los proxies de los stubs y acceder a clases internas
     permission java.lang.RuntimePermission "createClassLoader";
     permission java.lang.RuntimePermission "getClassLoader";
     permission java.lang.RuntimePermission "setContextClassLoader";
@@ -19,7 +17,7 @@ grant {
     permission java.lang.RuntimePermission "accessClassInPackage.sun.*";
     permission java.lang.reflect.ReflectPermission "suppressAccessChecks";
 
-    // propiedades que toca/lee RMI y nuestro arranque
+    // propiedades que leen o cambian rmi y el arranque del cliente
     permission java.util.PropertyPermission "java.rmi.server.hostname", "read,write";
     permission java.util.PropertyPermission "java.rmi.*", "read,write";
     permission java.util.PropertyPermission "sun.rmi.*", "read,write";
@@ -36,11 +34,7 @@ grant {
     permission java.util.PropertyPermission "line.separator", "read";
     permission java.util.PropertyPermission "user.*", "read";
 
-    // GUI Swing / AWT (abrir ventanas, portapapeles, escritorio minimo)
+    // ventanas swing
     permission java.lang.RuntimePermission "modifyThreadGroup";
-    permission java.lang.RuntimePermission "setIO"; // no es estrictamente necesario; quitar si no se usa
-
-    // si el cliente necesita escribir su propia configuracion local, acotar la ruta:
-    // permission java.io.FilePermission "mi_config.properties", "read,write";
-    // permission java.io.FilePermission "${user.home}${/}.chat-cliente", "read,write,delete";
+    permission java.lang.RuntimePermission "setIO";
 };

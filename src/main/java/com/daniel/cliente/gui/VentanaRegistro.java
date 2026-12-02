@@ -28,7 +28,7 @@ public class VentanaRegistro extends JDialog {
     private final JLabel estado = new JLabel(" ");
     private final JButton botonRegistrar = new JButton("Dar de alta");
 
-    // modal: mientras esta abierto no se puede usar la ventana de login
+    // mientras esta abierto no se puede usar la ventana de login
     public VentanaRegistro(Cliente cliente, Frame padre) {
         super(padre, "Registro de usuario", true);
         this.cliente = cliente;

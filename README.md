@@ -1,77 +1,60 @@
-# Chat — mensajería instantánea distribuida con Java RMI
+# Chat P2P con Java RMI
 
-Aplicación distribuida (**Practica5**, paquete `com.daniel`, **JDK 21**, **Maven**, **Swing**, **SQLite**).
+Práctica 5 de Computación Distribuida: mensajería instantánea con Java RMI.
+Java 21, Maven, Swing y SQLite.
 
-**Servidor** = registro RMI + presencia + cuentas + amistades. **Clientes** = objetos RMI remotos
-que además se sirven entre sí. **Los mensajes de chat NUNCA pasan por el servidor: son P2P
-cliente→cliente.** Escenario principal **(c)** (amistad dinámica + BD + registro + cambio de clave);
-cubre **(b)** (seeds estáticos + `cambiarClave`) y por tanto **(a)** (conexión de varios clientes, avisos de conexión/desconexión y chat P2P).
+El servidor gestiona las cuentas, las sesiones y las amistades, y avisa a cada cliente de qué amigos se conectan o se desconectan. **Los mensajes de chat nunca pasan por el servidor**: van directamente de un cliente a otro.
+
+Implementa el apartado (c) (amistades dinámicas con base de datos, registro y solicitudes de amistad), que incluye el (b) (amistades iniciales en la base de datos y cambio de clave) y el (a) (varios clientes, avisos de conexión y desconexión y chat entre clientes).
 
 ## Estructura
 
 ```
 src/main/java/com/daniel/
-├── compartido/   IServidor, ICliente, IPeer, Mensaje, ExcepcionChat   (contrato RMI, JUNTOS)
-├── servidor/     Servidor, ServidorImpl, GestorSesiones, BaseDatos, Seguridad   [A]
-└── cliente/      Cliente, ClienteImpl, PeerImpl, Conversacion, GestorConversacion [B]
-                  gui/ VentanaLogin, VentanaRegistro, DialogoCambiarClave, PanelSolicitudes [A]
-                       VentanaPrincipal, PanelChat [B]
+├── compartido/   IServidor, ICliente, IPeer, Mensaje, ExcepcionChat
+├── servidor/     Servidor, ServidorImpl, GestorSesiones, BaseDatos, Seguridad
+└── cliente/      Cliente, ClienteImpl, PeerImpl, Conversacion, GestorConversacion
+    └── gui/      VentanaLogin, VentanaRegistro, DialogoCambiarClave, PanelSolicitudes,
+                  VentanaPrincipal, PanelChat
 src/main/resources/bd/   esquema.sql, datos_iniciales.sql
-servidor.policy  cliente.policy
+servidor.policy, cliente.policy
 ```
 
 ## Ejecutar
 
-Solo hace falta Java 21: el proyecto incluye el Maven Wrapper (`mvnw`), que descarga Maven la primera vez.
-En Windows, usar `mvnw.cmd` en lugar de `./mvnw`. Todo desde la carpeta del proyecto.
+Solo hace falta Java 21: el proyecto incluye el Maven Wrapper (`mvnw`), que descarga Maven la primera vez. Los comandos se lanzan desde la carpeta del proyecto.
 
 ```bash
-# 1) SERVIDOR: pregunta su IP por terminal (muestra las IPs de la máquina; Enter = localhost)
+# servidor: pregunta la IP de esta máquina (muestra las disponibles; Enter = localhost)
 ./runServer.sh
 
-# 2) CLIENTE(S): una terminal por cliente; pregunta la IP del servidor (Enter = localhost),
-#    su propia IP se detecta sola
+# cliente: uno por terminal; pregunta la IP del servidor (Enter = localhost) y detecta la suya
 ./runClient.sh
 ```
 
-En Windows: `runServer.bat` y `runClient.bat`. Los scripts solo llaman a
-`./mvnw -q compile exec:exec@servidor` y `./mvnw -q compile exec:exec@cliente`.
+En Windows se usan `runServer.bat` y `runClient.bat`. Los scripts ejecutan `./mvnw -q compile exec:exec@servidor` y `./mvnw -q compile exec:exec@cliente`.
 
-También se pueden pasar por argumentos (desde IntelliJ: *Program arguments*):
+También se pueden pasar los datos como argumentos (en IntelliJ, en *Program arguments*):
 - Servidor: `[ipDeEstaMaquina]`
-- Cliente: `[ipServidor] [puertoRegistro] [miIp] [puertoCliente] [usuario] [clave]`
-  (con usuario y clave entra directamente sin la ventana de login)
+- Cliente: `[ipServidor] [puertoRegistro] [miIp] [puertoCliente] [usuario] [clave]` (con usuario y clave entra directamente, sin la ventana de login)
 
-Usuarios seed `ana/luis/marta/pedro`, clave `123456`. `chat.db` se crea sola.
+La base de datos `chat.db` se crea sola la primera vez, con los usuarios de prueba `ana`, `luis`, `marta` y `pedro` (clave `123456`).
 
-**Red real (varias máquinas):** en el servidor escribir su IP de red (no `localhost`); en cada cliente,
-la IP del servidor. El cliente debe ser **alcanzable** (firewall) porque el servidor hace callbacks y
-los peers llaman P2P; RMI usa puertos aleatorios, así que el firewall tiene que dejarlos pasar.
+Para usarlo en varias máquinas, en el servidor hay que escribir su IP de red (no `localhost`) y en cada cliente la IP del servidor. El firewall tiene que dejar pasar las conexiones, porque el servidor llama a los clientes y los clientes se llaman entre sí en puertos aleatorios.
 
-## Flujo
+## Funcionamiento
 
-1. **Registro** `registrar(usuario, clave)`. **Login** `login(usuario, clave, ICliente, IPeer)`→token.
-2. **Conectar**: notificar `amigoConectado` a amigos online + `amigoConectado` al recién llegado por
-   cada amigo; `claveCanal` por pareja; `getAmigos`; `getSolicitudesPendientes`. **Desconectar**
-   (`logout`/caída/`ping`): `amigoDesconectado` a amigos. *(Solo a amigos.)*
-3. **P2P**: `IPeer.recibirMensaje(Mensaje, claveCanal)` directo; receptor valida `esValido`,
-   amigo conectado, `claveCanal`, remitente≠yo. **Nada de chat por `IServidor`.**
-4. **Amistad**: `solicitarAmistad` → pendiente persistente → `nuevaSolicitud` → `responderSolicitud`
-   (confirmar) → `nuevoAmigo` a ambos; **biyectiva**; `eliminarAmigo`; pendientes si offline.
-   `cambiarClave(token, actual, nueva)`. (c) = tablas `usuarios/amistades/solicitudes`.
+1. **Registro y login.** El cliente obtiene el stub del servidor con `Naming.lookup`. En el login le pasa los stubs de sus dos objetos remotos (`ICliente` e `IPeer`) y recibe un token de sesión, que se usa en el resto de operaciones.
+2. **Conexión.** Cuando un usuario entra, el servidor avisa a sus amigos conectados con `amigoConectado` y a él le avisa de los amigos que ya estaban en línea. Cada aviso lleva el stub `IPeer` del otro y una clave de canal aleatoria para esa pareja. Al salir (o si el cliente se cae y falla el ping), se avisa con `amigoDesconectado`.
+3. **Mensajes.** El cliente llama a `recibirMensaje` sobre el stub `IPeer` del amigo, así que el mensaje va directo a su máquina. El receptor comprueba que el remitente es un amigo conectado y que la clave de canal coincide.
+4. **Amistades.** Las solicitudes se guardan en la base de datos aunque el destinatario no esté conectado. La amistad se crea cuando el otro la acepta y es siempre en los dos sentidos. También se puede eliminar.
 
 ## Seguridad
 
-Claves guardadas en claro en la BD (decisión del grupo); comparación con `MessageDigest.isEqual`; `SecureRandom`; `char[]`+limpieza; token sesión +
-`claveCanal`; anti brute-force; `PreparedStatement`; `jdk.serialFilter`; `responseTimeout`;
-`ExcepcionChat` sin internos. **JDK 21 no usa `SecurityManager`**; `servidor.policy`/`cliente.policy`
-inactivas salvo `-Djava.security.manager=allow -Djava.security.policy=...` (p.ej. JDK 17); no
-`AllPermission`. **Sin TLS** (RMI en claro / `claveCanal` best-effort) — ver notas. P2P `claveCanal`
-no es autenticación criptográfica; producción → TLS mutuo. **Sin TLS mutuo, no hay garantía de
-confidencialidad ni auth P2P fuerte.**
+- Token de sesión aleatorio en todas las operaciones: el servidor saca el usuario del token, así que nadie puede actuar en nombre de otro.
+- Clave de canal por pareja de amigos para que nadie pueda hacerse pasar por otro en los mensajes.
+- Bloqueo de 30 s tras 5 intentos de login fallidos.
+- Validación de nombres, claves y mensajes, y `PreparedStatement` en todas las consultas.
+- Timeout en las llamadas RMI, filtro de deserialización, un hilo de avisos por cliente y ping para detectar clientes caídos.
 
-## TR2
-
-Parejas. **A** servidor+BD+`servidor.policy`+`VentanaLogin/Registro/DialogoCambiarClave/PanelSolicitudes`;
-**B** cliente RMI+P2P+`VentanaPrincipal/PanelChat`+`cliente.policy`; **`compartido` JUNTOS**.
-`git` PR + revisión cruzada; `mvn clean verify`. Memoria + ética.
+Limitaciones: las contraseñas se guardan en claro en la base de datos y la comunicación RMI no va cifrada. Se resolvería guardando un hash con sal y usando RMI sobre TLS. El `SecurityManager` está obsoleto en Java 21 y no se activa; los ficheros `.policy` se incluyen solo como referencia.
