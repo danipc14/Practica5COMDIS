@@ -60,7 +60,7 @@ public class Cliente {
     }
 
     public static void main(String[] args) throws Exception {
-        // ip del servidor: por argumento o preguntando por terminal como en la practica 4
+        // ip del servidor: por argumento o preguntando por terminal
         String host;
         if (args.length > 0 && !args[0].isBlank()) {
             host = args[0];

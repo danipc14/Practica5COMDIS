@@ -18,7 +18,7 @@ public class Mensaje implements Serializable {
     // instante de envio en milisegundos
     private long fecha;
 
-    // constructor vacio que piden los apuntes para los objetos serializables
+    // constructor vacio para los objetos serializables
     public Mensaje() {
     }
 

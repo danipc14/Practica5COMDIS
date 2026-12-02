@@ -20,7 +20,7 @@ public class Servidor {
 
     public static void main(String[] args) {
         // la ip del servidor va dentro del stub que reciben los clientes, si se queda en localhost
-        // los clientes de otras maquinas no pueden llegar, por eso la pedimos como en la practica 4
+        // los clientes de otras maquinas no pueden llegar, por eso la pedimos por terminal
         String ip;
         if (args.length > 0) {
             ip = args[0];

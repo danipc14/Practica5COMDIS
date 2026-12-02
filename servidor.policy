@@ -1,4 +1,4 @@
-// politica de seguridad del servidor (tema 4.2 de los apuntes)
+// politica de seguridad del servidor
 // en java 21 el securitymanager esta obsoleto y el programa no lo activa, asi que este fichero solo se aplica
 // si se arranca con el securitymanager, por ejemplo en java 17:
 //   java -Djava.security.manager=allow -Djava.security.policy=servidor.policy com.daniel.servidor.Servidor localhost
