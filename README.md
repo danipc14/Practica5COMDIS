@@ -1,6 +1,7 @@
 # Chat P2P con Java RMI
 
 Práctica 5 de Computación Distribuida: mensajería instantánea con Java RMI.
+Hecho por Daniel Pazos y Samuel Martínez 
 Java 21, Maven, Swing y SQLite.
 
 El servidor gestiona las cuentas, las sesiones y las amistades, y avisa a cada cliente de qué amigos se conectan o se desconectan. **Los mensajes de chat nunca pasan por el servidor**: van directamente de un cliente a otro.
@@ -55,6 +56,5 @@ Para usarlo en varias máquinas, en el servidor hay que escribir su IP de red (n
 - Clave de canal por pareja de amigos para que nadie pueda hacerse pasar por otro en los mensajes.
 - Bloqueo de 30 s tras 5 intentos de login fallidos.
 - Validación de nombres, claves y mensajes, y `PreparedStatement` en todas las consultas.
-- Timeout en las llamadas RMI, filtro de deserialización, un hilo de avisos por cliente y ping para detectar clientes caídos.
+- Timeout en las llamadas RMI, filtro de deserialización, un hilo de avisos por cliente y ping para detectar clientes caídos (no escalable).
 
-Limitaciones: las contraseñas se guardan en claro en la base de datos y la comunicación RMI no va cifrada. Se resolvería guardando un hash con sal y usando RMI sobre TLS. El `SecurityManager` está obsoleto en Java 21 y no se activa; los ficheros `.policy` se incluyen solo como referencia.
